@@ -99,7 +99,7 @@ USE_TZ = True
 
 # Custom Users model
 
-AUTH_USER_MODEL = 'users.UserAccounts'
+AUTH_USER_MODEL = 'users.UserAccount'
 
 
 # Static files (CSS, JavaScript, Images)

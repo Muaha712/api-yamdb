@@ -2,7 +2,7 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
-class UserAccounts(AbstractUser):
+class UserAccount(AbstractUser):
     """Расширение для модели пользователя."""
 
     class UserRole(models.TextChoices):

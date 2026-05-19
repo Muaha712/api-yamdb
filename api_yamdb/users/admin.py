@@ -1,10 +1,10 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import UserAccounts
+from .models import UserAccount
 
 
-@admin.register(UserAccounts)
+@admin.register(UserAccount)
 class UserAccountsAdmin(UserAdmin):
     """Админка для кастомной модели пользователей."""
 
