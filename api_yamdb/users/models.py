@@ -2,11 +2,11 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
-class UserAccount(AbstractUser):
+class User(AbstractUser):
     """Расширение для модели пользователя."""
 
     class UserRole(models.TextChoices):
-        """Пользовательские роли для прав доступа."""
+        """Пользовательские роли."""
 
         ADMIN = 'admin', 'Администратор'
         MODERATOR = 'moderator', 'Модератор'
@@ -14,21 +14,12 @@ class UserAccount(AbstractUser):
 
     role = models.CharField(
         'Роль',
-        max_length=32,
+        max_length=100,
         choices=UserRole.choices,
+        default=UserRole.USER,
         blank=False, null=False,
     )
     bio = models.TextField(
         'Биография', max_length=500, blank=True,
         help_text='Биография пользователя. Максимум 500 символов.',
     )
-
-    def save(self, *args, **kwargs):
-        if self.is_superuser:
-            self.role = self.UserRole.ADMIN
-        elif not self.role:
-            self.role = self.UserRole.USER
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return self.username
