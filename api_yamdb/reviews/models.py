@@ -9,7 +9,7 @@ class Review(models.Model):
 
     title_id = models.PositiveIntegerField(
         verbose_name='ID произведения',
-        help_text='Временная заглушка.ы',
+        help_text='Временная заглушка.',
     )
     text = models.TextField('Текст отзыва')
     author = models.ForeignKey(
