@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from .models import Comment, Review
+from reviews.models import Comment, Review
 
 
 class ReviewSerializer(serializers.ModelSerializer):
@@ -13,14 +13,7 @@ class ReviewSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Review
-        fields = (
-            'id',
-            'title_id',
-            'text',
-            'author',
-            'score',
-            'pub_date',
-        )
+        fields = '__all__'
         read_only_fields = ('author', 'pub_date')
 
 
@@ -34,11 +27,5 @@ class CommentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Comment
-        fields = (
-            'id',
-            'review',
-            'text',
-            'author',
-            'pub_date',
-        )
+        fields = '__all__'
         read_only_fields = ('author', 'pub_date', 'review')

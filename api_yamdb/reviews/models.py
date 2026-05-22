@@ -1,8 +1,11 @@
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from users.models import User
+from django.contrib.auth import get_user_model
 
+User = get_user_model()
+
+TEXT_PREVIEW_LENGTH = 30
 
 class Review(models.Model):
     """Отзыв на произведение."""
@@ -42,7 +45,7 @@ class Review(models.Model):
         verbose_name_plural = 'Отзывы'
 
     def __str__(self):
-        return self.text[:30]
+        return self.text[:TEXT_PREVIEW_LENGTH]
 
 
 class Comment(models.Model):
@@ -72,4 +75,4 @@ class Comment(models.Model):
         verbose_name_plural = 'Комментарии'
 
     def __str__(self):
-        return self.text[:30]
+        return self.text[:TEXT_PREVIEW_LENGTH]
