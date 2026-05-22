@@ -7,6 +7,7 @@ api_v1_router = routers.DefaultRouter()
 
 api_v1_urlpatterns = [
     path('', include(api_v1_router.urls)),
+    path('auth/', include('users.urls')),
 ]
 
 urlpatterns = [
