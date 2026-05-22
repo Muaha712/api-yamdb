@@ -42,6 +42,13 @@ class UserEmailConfirmationView(
     serializer_class = UserEmailConfirmationSerializer
 
     def code_confirm(self, user, data):
+        if user.email != data.get('email'):
+            return Response({
+                'email': [
+                    f'"{data.get('email')}" не пренадлежит '
+                    f'пользователю "{user.username}".'
+                ]
+            }, status=status.HTTP_400_BAD_REQUEST)
         user.confirmation_code = uuid()
         user.save()
 
