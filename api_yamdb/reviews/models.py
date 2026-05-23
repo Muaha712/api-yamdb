@@ -1,11 +1,48 @@
+from datetime import datetime
+
+from django.contrib.auth import get_user_model
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from django.contrib.auth import get_user_model
+from .constants import MODEL_STRING_REPRESENTATION_LENGTH
 
 User = get_user_model()
 
-TEXT_PREVIEW_LENGTH = 30
+
+class Category(models.Model):
+    name = models.CharField('Название', max_length=256)
+    slug = models.SlugField(unique=True)
+
+    def __str__(self):
+        return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
+
+
+class Genre(models.Model):
+    name = models.CharField('Название', max_length=256)
+    slug = models.SlugField(unique=True)
+
+    def __str__(self):
+        return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
+
+
+class Title(models.Model):
+    name = models.CharField('Название', max_length=256)
+    year = models.PositiveSmallIntegerField(
+        validators=[
+            MinValueValidator(1900),
+            MaxValueValidator(datetime.now().year),
+        ]
+    )
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name='titles',
+    )
+
+    def __str__(self):
+        return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
+
 
 class Review(models.Model):
     """Отзыв на произведение."""
@@ -45,7 +82,7 @@ class Review(models.Model):
         verbose_name_plural = 'Отзывы'
 
     def __str__(self):
-        return self.text[:TEXT_PREVIEW_LENGTH]
+        return self.text[:MODEL_STRING_REPRESENTATION_LENGTH]
 
 
 class Comment(models.Model):
@@ -75,4 +112,4 @@ class Comment(models.Model):
         verbose_name_plural = 'Комментарии'
 
     def __str__(self):
-        return self.text[:TEXT_PREVIEW_LENGTH]
+        return self.text[:MODEL_STRING_REPRESENTATION_LENGTH]
