@@ -47,9 +47,11 @@ class Title(models.Model):
 class Review(models.Model):
     """Отзыв на произведение."""
 
-    title_id = models.PositiveIntegerField(
-        verbose_name='ID произведения',
-        help_text='Временная заглушка.',
+    title = models.ForeignKey(
+        Title,
+        on_delete=models.CASCADE,
+        related_name='reviews',
+        verbose_name='Произведение',
     )
     text = models.TextField('Текст отзыва')
     author = models.ForeignKey(
@@ -74,7 +76,7 @@ class Review(models.Model):
         ordering = ('-pub_date',)
         constraints = [
             models.UniqueConstraint(
-                fields=('title_id', 'author'),
+                fields=('title', 'author'),
                 name='unique_review_for_title_author',
             )
         ]
