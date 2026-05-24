@@ -1,37 +1,14 @@
-from abc import ABC, abstractmethod
 from uuid import uuid4 as uuid
 
-from django.contrib.auth import get_user_model
 # from django.core.mail import send_mail
-from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
+from .mixins import UserConfirmationMixin
 from .serializers import (
     UserEmailConfirmationSerializer, UserTokenObtainSerializer
 )
-
-
-User = get_user_model()
-
-
-class UserConfirmationMixin(ABC):
-    """
-    Миксин подготовки данных для обработки проверочного кода.
-    """
-
-    @abstractmethod
-    def code_confirm(self, user, data):
-        pass
-
-    def create(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        user = get_object_or_404(
-            User, username=serializer.validated_data.get('username')
-        )
-        return self.code_confirm(user, serializer.validated_data)
 
 
 class UserEmailConfirmationView(
