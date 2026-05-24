@@ -2,11 +2,12 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.relations import SlugRelatedField
 
-from posts.models import Category, Genre, Title
+from reviews.models import Category, Genre, Title
 
 
 class CategorySerializer(serializers.ModelSerializer):
     """Сериализатор для категорий."""
+
     class Meta:
         model = Category
         fields = ('name', 'slug')
@@ -15,6 +16,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
 class GenreSerializer(serializers.ModelSerializer):
     """Сериализатор для жанров."""
+
     class Meta:
         model = Genre
         fields = ('name', 'slug')
@@ -23,11 +25,8 @@ class GenreSerializer(serializers.ModelSerializer):
 
 class TitleSerializer(serializers.ModelSerializer):
     """Сериализатор для произведений."""
-    genre = SlugRelatedField(
-        queryset=Genre.objects.all(),
-        slug_field='slug',
-        many=True
-    )
+    rating = serializers.IntegerField(read_only=True)
+
     category = SlugRelatedField(
         queryset=Category.objects.all(),
         slug_field='slug'
@@ -35,11 +34,11 @@ class TitleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Title
-        fields = ('id', 'name', 'year', 'description', 'genre', 'category')
+        fields = ('id', 'name', 'year', 'category', 'rating')
 
     def validate_year(self, value):
         if value > timezone.now().year:
             raise serializers.ValidationError(
-                "Год не может быть больше текущего."
+                'Год не может быть больше текущего.'
             )
         return value

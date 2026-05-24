@@ -1,3 +1,4 @@
+from django.db.models import Avg
 from rest_framework import filters, viewsets
 from rest_framework.pagination import LimitOffsetPagination
 
@@ -12,10 +13,10 @@ from .viewsets import CreateListDestroyViewSet
 
 class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
-    queryset = Title.objects.all()
+    queryset = Title.objects.annotate(rating=Avg('reviews__score')).all()
     serializer_class = TitleSerializer
     pagination_class = LimitOffsetPagination
-    permission_classes = ...
+    permission_classes = []
 
 
 class CategoryViewSet(CreateListDestroyViewSet):
@@ -25,7 +26,7 @@ class CategoryViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = ...
+    permission_classes = []
 
 
 class GenreViewSet(CreateListDestroyViewSet):
@@ -35,4 +36,4 @@ class GenreViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = ...
+    permission_classes = []
