@@ -1,17 +1,8 @@
-from django.urls import include, path
-from rest_framework import routers
+from django.urls import path
 
 from .views import UserEmailConfirmationView, TokenObtainConfirmationView
 
-
-user_auth_router = routers.DefaultRouter()
-user_auth_router.register(
-    'signup', UserEmailConfirmationView, basename='user-signup'
-)
-user_auth_router.register(
-    'token', TokenObtainConfirmationView, basename='user-obtain-token'
-)
-
 urlpatterns = [
-    path('', include(user_auth_router.urls)),
+    path('signup/', UserEmailConfirmationView.as_view(), name='user-signup'),
+    path('token/', TokenObtainConfirmationView.as_view(), name='obtain-token'),
 ]
