@@ -1,6 +1,7 @@
 from uuid import uuid4 as uuid
 
 from django.contrib.auth import get_user_model
+from django.db.models import Avg
 # from django.core.mail import send_mail
 from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
@@ -87,10 +88,10 @@ class UsersViewSet(viewsets.ModelViewSet):
       
 class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
-    queryset = Title.objects.all()
+    queryset = Title.objects.annotate(rating=Avg('reviews__score')).all()
     serializer_class = TitleSerializer
     pagination_class = LimitOffsetPagination
-    permission_classes = ...
+    permission_classes = []
 
 
 class CategoryViewSet(CreateListDestroyViewSet):
@@ -100,7 +101,7 @@ class CategoryViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = ...
+    permission_classes = []
 
 
 class GenreViewSet(CreateListDestroyViewSet):
@@ -110,4 +111,4 @@ class GenreViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = ...
+    permission_classes = []
