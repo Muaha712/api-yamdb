@@ -5,18 +5,14 @@ from rest_framework import status, views
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
-from .mixins import SerializerMixin, UserConfirmationMixin
+from .mixins import UserConfirmationMixin
 from .serializers import (
     UserEmailConfirmationSerializer,
     UserTokenObtainSerializer
 )
 
 
-class UserEmailConfirmationView(
-    SerializerMixin,
-    UserConfirmationMixin,
-    views.APIView
-):
+class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
     """Вьюшка для отправки кода подтверждения на email."""
     serializer_class = UserEmailConfirmationSerializer
 
@@ -42,11 +38,7 @@ class UserEmailConfirmationView(
         }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TokenObtainConfirmationView(
-    SerializerMixin,
-    UserConfirmationMixin,
-    views.APIView
-):
+class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
     """Вьюшка для получения токена по коду подтверждения."""
     serializer_class = UserTokenObtainSerializer
 
