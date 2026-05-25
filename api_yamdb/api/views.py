@@ -1,8 +1,8 @@
 from uuid import uuid4 as uuid
 
 from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
 from django.db.models import Avg
-# from django.core.mail import send_mail
 from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
@@ -27,20 +27,35 @@ class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
     """Вьюшка для отправки кода подтверждения на email."""
     serializer_class = UserEmailConfirmationSerializer
 
+    def send_email_message(self, user):
+        return send_mail(
+            subject='Код подтверждения от YamDb.',
+            from_email=None,
+            recipient_list=[user.email],
+            message=f"""
+Здравствуйте, {user.username}!
+
+Ваш код подтверждения для получения токена: {user.confirmation_code}
+Код действует, пока не будет обновлен повторно.
+
+Если вы не запрашивали этот код, просто проигнорируйте письмо.
+            """,
+            fail_silently=True
+        )
+
     def post(self, request):
         user, data = self.get_prepared_data(request)
         if user.email and user.email == data.get('email', None):
             user.confirmation_code = uuid()
-            user.save()
+            if self.send_email_message(user):
+                user.save()
+                return Response(data, status=status.HTTP_200_OK)
 
-            print(
-                f'Для пользователя "{str(user)}" '
-                f'код подтверждения будет "{str(user.confirmation_code)}"'
-            )
+            return Response({'error': (
+                f'Ошибка отправки письма на почту "{user.email}". '
+                'Попробуйте запросить код подтверждения позже.'
+            )}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
-            return Response(
-                data, status=status.HTTP_200_OK
-            )
         return Response({
             'email': [
                 f'"{data.get('email', '-пусто-')}" не пренадлежит '
