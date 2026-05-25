@@ -50,6 +50,16 @@ class Title(models.Model):
         verbose_name='Категория',
     )
 
+    description = models.TextField(
+        'Описание',
+        blank=True,
+    )
+
+    genre = models.ManyToManyField(
+        Genre,
+        verbose_name='Жанр',
+    )
+
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
 
@@ -60,7 +70,6 @@ class Review(models.Model):
     title = models.ForeignKey(
         Title,
         on_delete=models.CASCADE,
-        related_name='reviews',
         verbose_name='Произведение',
     )
 
@@ -69,7 +78,6 @@ class Review(models.Model):
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name='reviews',
         verbose_name='Автор',
     )
 
@@ -88,6 +96,7 @@ class Review(models.Model):
 
     class Meta:
         ordering = ('-pub_date',)
+        default_related_name = 'reviews'
 
         constraints = [
             models.UniqueConstraint(
@@ -109,7 +118,6 @@ class Comment(models.Model):
     review = models.ForeignKey(
         Review,
         on_delete=models.CASCADE,
-        related_name='comments',
         verbose_name='Отзыв',
     )
 
@@ -118,7 +126,6 @@ class Comment(models.Model):
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name='comments',
         verbose_name='Автор',
     )
 
@@ -129,6 +136,7 @@ class Comment(models.Model):
 
     class Meta:
         ordering = ('-pub_date',)
+        default_related_name = 'comments'
 
         verbose_name = 'Комментарий'
         verbose_name_plural = 'Комментарии'
