@@ -22,7 +22,7 @@ class UserEmailConfirmationView(
 
     def post(self, request):
         user, data = self.get_prepared_data(request)
-        if user.email == data.get('email'):
+        if user.email == data.get('email', None):
             user.confirmation_code = uuid()
             user.save()
 
@@ -36,7 +36,7 @@ class UserEmailConfirmationView(
             )
         return Response({
             'email': [
-                f'"{data.get('email')}" не пренадлежит '
+                f'"{data.get('email', '-пусто-')}" не пренадлежит '
                 f'пользователю "{user.username}".'
             ]
         }, status=status.HTTP_400_BAD_REQUEST)
@@ -52,7 +52,8 @@ class TokenObtainConfirmationView(
 
     def post(self, request):
         user, data = self.get_prepared_data(request)
-        if data.get('confirmation_code') == user.confirmation_code:
+        print(bool(None == 'sldm'))
+        if data.get('confirmation_code', None) == user.confirmation_code:
             return Response({
                 'token': str(AccessToken.for_user(user))
             }, status=status.HTTP_200_OK)

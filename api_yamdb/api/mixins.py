@@ -24,6 +24,19 @@ class UserConfirmationMixin:
     """
 
     def get_prepared_data(self, request):
+        """
+        Подготовка и получение данных для процесса аутентификации.
+
+        Аргументы:
+            request - класс Django HTTP запроса от клиента.
+
+        Возвращает:
+            Кортеж: объект пользователя и валидированные данные из POST.
+        """
+        assert 'get_serializer' in dir(self), (
+            f'"В {self.__class__.__name__}" должен быть определен '
+            'метод "get_serializer".'
+        )
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = get_object_or_404(
