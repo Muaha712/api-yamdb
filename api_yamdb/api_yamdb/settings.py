@@ -1,3 +1,4 @@
+from datetime import timedelta
 from pathlib import Path
 
 
@@ -21,12 +22,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-
     'rest_framework',
-    
+    'rest_framework_simplejwt',
     'users',
-    'api',
     'reviews',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -102,7 +102,7 @@ USE_L10N = True
 USE_TZ = True
 
 
-# Custom Users model
+# Custom User model
 
 AUTH_USER_MODEL = 'users.User'
 
@@ -112,3 +112,15 @@ AUTH_USER_MODEL = 'users.User'
 STATIC_URL = '/static/'
 
 STATICFILES_DIRS = ((BASE_DIR / 'static/'),)
+
+# Simple JWT authentificate
+
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(days=7),
+}
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework_simplejwt.authentication.JWTAuthentication',
+    ],
+}
