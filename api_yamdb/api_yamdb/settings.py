@@ -21,9 +21,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'users',
-    'api',
     'reviews',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -99,7 +100,7 @@ USE_L10N = True
 USE_TZ = True
 
 
-# Custom Users model
+# Custom User model
 
 AUTH_USER_MODEL = 'users.User'
 
