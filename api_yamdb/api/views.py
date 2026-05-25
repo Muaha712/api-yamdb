@@ -1,18 +1,68 @@
+from uuid import uuid4 as uuid
+
 from django.contrib.auth import get_user_model
-from rest_framework import filters, permissions, status, viewsets
+# from django.core.mail import send_mail
+from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Genre, Title
+from .mixins import UserConfirmationMixin
 from .serializers import (
     CategorySerializer,
     GenreSerializer,
     TitleSerializer,
+    UserEmailConfirmationSerializer,
     UserSerializer,
+    UserTokenObtainSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
 User = get_user_model()
+
+
+class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
+    """Вьюшка для отправки кода подтверждения на email."""
+    serializer_class = UserEmailConfirmationSerializer
+
+    def post(self, request):
+        user, data = self.get_prepared_data(request)
+        if user.email and user.email == data.get('email', None):
+            user.confirmation_code = uuid()
+            user.save()
+
+            print(
+                f'Для пользователя "{str(user)}" '
+                f'код подтверждения будет "{str(user.confirmation_code)}"'
+            )
+
+            return Response(
+                data, status=status.HTTP_200_OK
+            )
+        return Response({
+            'email': [
+                f'"{data.get('email', '-пусто-')}" не пренадлежит '
+                f'пользователю "{user.username}".'
+            ]
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
+    """Вьюшка для получения токена по коду подтверждения."""
+    serializer_class = UserTokenObtainSerializer
+
+    def post(self, request):
+        user, data = self.get_prepared_data(request)
+        if user.confirmation_code and (
+            data.get('confirmation_code', None) == user.confirmation_code
+        ):
+            return Response({
+                'token': str(AccessToken.for_user(user))
+            }, status=status.HTTP_200_OK)
+        return Response({
+            'confirmation_code': ['Невалидный проверочный код.']
+        }, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UsersViewSet(viewsets.ModelViewSet):

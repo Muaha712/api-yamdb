@@ -17,3 +17,6 @@ class User(AbstractUser):
         'Биография', max_length=512, blank=True,
         help_text='Биография пользователя. Максимум 512 символов.',
     )
+    confirmation_code = models.UUIDField(
+        'Код подтверждения', editable=False, blank=True, null=True,
+    )
