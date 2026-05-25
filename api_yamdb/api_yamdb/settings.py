@@ -102,7 +102,7 @@ USE_L10N = True
 USE_TZ = True
 
 
-# Custom Users model
+# Custom User model
 
 AUTH_USER_MODEL = 'users.User'
 
