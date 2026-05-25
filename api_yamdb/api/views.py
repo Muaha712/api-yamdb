@@ -52,7 +52,6 @@ class TokenObtainConfirmationView(
 
     def post(self, request):
         user, data = self.get_prepared_data(request)
-        print(bool(None == 'sldm'))
         if data.get('confirmation_code', None) == user.confirmation_code:
             return Response({
                 'token': str(AccessToken.for_user(user))
