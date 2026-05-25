@@ -85,7 +85,7 @@ class UsersViewSet(viewsets.ModelViewSet):
         self.perform_destroy(instance)
         return Response(deleted_user, status=status.HTTP_200_OK)
 
-      
+
 class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
     queryset = Title.objects.annotate(rating=Avg('reviews__score')).all()
