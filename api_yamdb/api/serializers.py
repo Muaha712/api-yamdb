@@ -44,6 +44,7 @@ class UserSerializer(serializers.ModelSerializer):
         if User.objects.filter(username=value).exists():
             raise serializers.ValidationError(
                 f'Пользователь с именем "{value}" уже существует.'
+            )
 
 
 class UserEmailConfirmationSerializer(serializers.Serializer):
