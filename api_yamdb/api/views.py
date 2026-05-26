@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Avg
 # from django.core.mail import send_mail
 from rest_framework import filters, permissions, status, views, viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
@@ -82,7 +83,7 @@ class UsersViewSet(viewsets.ModelViewSet):
     def get_object(self):
         if self.kwargs.get('profile') == 'me':
             if not self.request.user.is_authenticated:
-                raise ValueError("Пост не найден")
+                raise PermissionDenied("Доступ запрещен")
             return self.request.user
         return super().get_object()
 
