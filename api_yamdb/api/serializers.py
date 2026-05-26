@@ -24,12 +24,13 @@ class UsernameValidator:
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-    username = serializers.CharField(
-        required=True,
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX,
+        required=True, max_length=150,
         validators=(UniqueValidator(queryset=User.objects.all()),)
     )
     email = serializers.EmailField(
-        required=True,
+        required=True, max_length=254,
         validators=(UniqueValidator(queryset=User.objects.all()),)
     )
     role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
@@ -44,8 +45,8 @@ class UserSerializer(serializers.ModelSerializer):
 class UserEmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
     username = serializers.RegexField(
-        regex=USERNAME_REGEX, required=True,
-        max_length=150, validators=(UsernameValidator,)
+        regex=USERNAME_REGEX,
+        required=True, max_length=150, validators=(UsernameValidator,)
     )
     email = serializers.EmailField(required=True, max_length=254)
 
@@ -53,8 +54,8 @@ class UserEmailConfirmationSerializer(serializers.Serializer):
 class UserTokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
     username = serializers.RegexField(
-        regex=USERNAME_REGEX, required=True,
-        max_length=150, validators=(UsernameValidator,)
+        regex=USERNAME_REGEX,
+        required=True, max_length=150, validators=(UsernameValidator,)
     )
     confirmation_code = serializers.UUIDField(required=True)
 
