@@ -80,7 +80,7 @@ class TokenObtainConfirmationView(views.APIView):
     permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        serializer = UserTokenObtainSerializer(data=request)
+        serializer = UserTokenObtainSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         validated_data = serializer.validated_data
         user = get_object_or_404(

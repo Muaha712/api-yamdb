@@ -26,6 +26,7 @@ def validator_username(value):
             'Имя пользователь может содержать только '
             'буквы, цифры, точку, _, @, +, -.'
         )
+    return value
 
 
 class UserSerializer(serializers.ModelSerializer):
