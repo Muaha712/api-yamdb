@@ -7,7 +7,7 @@ from .views import (
     TitleViewSet,
     TokenObtainConfirmationView,
     UserEmailConfirmationView,
-    UsersViewSet,
+    UsersViewSet
 )
 
 # Роутер для api_v1.

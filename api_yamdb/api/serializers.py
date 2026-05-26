@@ -30,21 +30,27 @@ def validator_username(value):
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-    username = serializers.CharField(required=True)
-    email = serializers.EmailField(required=True)
-    role = serializers.ChoiceField(choices=UserRoles.CHOICES)
+    username = serializers.CharField(
+        required=True, max_length=150,
+        validators=(validator_username,)
+    )
+    email = serializers.EmailField(required=True, max_length=254)
+    role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
         model = User
         fields = (
             'username', 'email', 'first_name', 'last_name', 'bio', 'role',
         )
+        extra_kwargs = {
+            'first_name': {'max_length': 150},
+            'last_name': {'max_length': 150},
+        }
 
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError(
-                f'Пользователь с именем "{value}" уже существует.'
-            )
+    def update(self, instance, validated_data):
+        if instance.role != UserRoles.ADMIN:
+            validated_data.pop('role')
+        return super().update(instance, validated_data)
 
 
 class UserEmailConfirmationSerializer(serializers.Serializer):

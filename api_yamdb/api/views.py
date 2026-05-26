@@ -69,9 +69,9 @@ class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
 class UsersViewSet(viewsets.ModelViewSet):
     """Вьюсет для модели User."""
     lookup_field = 'username'
+    lookup_url_kwarg = 'profile'
     queryset = User.objects.all()
 
-    authentication_classes = []  # Заглушка на доступ без аутентификации.
     permission_classes = [permissions.AllowAny]  # Заглушка для всех.
 
     serializer_class = UserSerializer
@@ -79,7 +79,18 @@ class UsersViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
+    def get_object(self):
+        if self.kwargs.get('profile') == 'me':
+            if not self.request.user.is_authenticated:
+                raise ValueError("Пост не найден")
+            return self.request.user
+        return super().get_object()
+
     def destroy(self, request, *args, **kwargs):
+        if self.kwargs.get('profile') == 'me':
+            return Response({
+                'error': 'Доступ запрещён'
+            }, status=status.HTTP_403_FORBIDDEN)
         instance = self.get_object()
         deleted_user = self.get_serializer(instance).data
         self.perform_destroy(instance)
