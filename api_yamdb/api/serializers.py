@@ -11,15 +11,14 @@ from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 User = get_user_model()
 
 
-class UsernameValidator:
-    """Валидатор имени пользователя."""
-    def validate(self, value):
-        if value not in RESERVED_USERNAMES:
-            return value
+def validate_username_reserved(value):
+    """Валидатор имени пользователя по зарезервированным именам."""
+    if value in RESERVED_USERNAMES:
         raise serializers.ValidationError(
             f'Зарезервированного пользователь "{value}" '
             'нельзя использовать.'
         )
+    return value
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -27,7 +26,10 @@ class UserSerializer(serializers.ModelSerializer):
     username = serializers.RegexField(
         regex=USERNAME_REGEX,
         required=True, max_length=150,
-        validators=(UniqueValidator(queryset=User.objects.all()),)
+        validators=(
+            validate_username_reserved,
+            UniqueValidator(queryset=User.objects.all()),
+        )
     )
     email = serializers.EmailField(
         required=True, max_length=254,
@@ -46,7 +48,8 @@ class UserEmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
     username = serializers.RegexField(
         regex=USERNAME_REGEX,
-        required=True, max_length=150, validators=(UsernameValidator,)
+        required=True, max_length=150,
+        validators=(validate_username_reserved,)
     )
     email = serializers.EmailField(required=True, max_length=254)
 
@@ -55,7 +58,8 @@ class UserTokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
     username = serializers.RegexField(
         regex=USERNAME_REGEX,
-        required=True, max_length=150, validators=(UsernameValidator,)
+        required=True, max_length=150,
+        validators=(validate_username_reserved,)
     )
     confirmation_code = serializers.UUIDField(required=True)
 
