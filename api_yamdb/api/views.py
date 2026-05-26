@@ -1,15 +1,16 @@
 from uuid import uuid4 as uuid
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
+from django.shortcuts import get_object_or_404
 from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Genre, Title
-from .mixins import UserConfirmationMixin
 from .serializers import (
     CategorySerializer,
     GenreSerializer,
@@ -23,33 +24,43 @@ from .viewsets import CreateListDestroyViewSet
 User = get_user_model()
 
 
-class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
+class UserEmailConfirmationView(views.APIView):
     """Вьюшка для отправки кода подтверждения на email."""
-    serializer_class = UserEmailConfirmationSerializer
+    permission_classes = (permissions.AllowAny,)
 
     def send_email_message(self, user):
         return send_mail(
             subject='Код подтверждения от YamDb.',
             from_email=None,
             recipient_list=[user.email],
+            fail_silently=True,
             message=f"""
 Здравствуйте, {user.username}!
 
 Ваш код подтверждения для получения токена: {user.confirmation_code}
 Код действует, пока не будет обновлен повторно.
+Полученный по нему токен будет действовать:
+    {settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']}.
 
 Если вы не запрашивали этот код, просто проигнорируйте письмо.
             """,
-            fail_silently=True
         )
 
     def post(self, request):
-        user, data = self.get_prepared_data(request)
-        if user.email and user.email == data.get('email', None):
+        serializer = UserEmailConfirmationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        user, _ = User.objects.get_or_create(
+            username=validated_data.get('username'),
+            defaults={
+                'email': validated_data.get('email')
+            }
+        )
+        if user.email and user.email == validated_data.get('email'):
             user.confirmation_code = uuid()
             if self.send_email_message(user):
                 user.save()
-                return Response(data, status=status.HTTP_200_OK)
+                return Response(validated_data, status=status.HTTP_200_OK)
 
             return Response({'error': (
                 f'Ошибка отправки письма на почту "{user.email}". '
@@ -58,24 +69,30 @@ class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
 
         return Response({
             'email': [
-                f'"{data.get('email', '-пусто-')}" не пренадлежит '
+                f'"{validated_data.get('email', '-пусто-')}" не пренадлежит '
                 f'пользователю "{user.username}".'
             ]
         }, status=status.HTTP_400_BAD_REQUEST)
 
 
-class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
+class TokenObtainConfirmationView(views.APIView):
     """Вьюшка для получения токена по коду подтверждения."""
-    serializer_class = UserTokenObtainSerializer
+    permission_classes = (permissions.AllowAny,)
 
     def post(self, request):
-        user, data = self.get_prepared_data(request)
+        serializer = UserTokenObtainSerializer(data=request)
+        serializer.is_valid(raise_exception=True)
+        validated_data = serializer.validated_data
+        user = get_object_or_404(
+            User, username=validated_data.get('username')
+        )
         if user.confirmation_code and (
-            data.get('confirmation_code', None) == user.confirmation_code
+            user.confirmation_code == validated_data.get('confirmation_code')
         ):
             return Response({
                 'token': str(AccessToken.for_user(user))
             }, status=status.HTTP_200_OK)
+
         return Response({
             'confirmation_code': ['Невалидный проверочный код.']
         }, status=status.HTTP_400_BAD_REQUEST)
