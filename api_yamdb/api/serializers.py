@@ -1,6 +1,7 @@
 import re
 
 from django.contrib.auth import get_user_model
+from django.db.models import Case, Count, Q, When
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -56,6 +57,31 @@ class UserEmailConfirmationSerializer(serializers.Serializer):
         validators=(validator_username,)
     )
     email = serializers.EmailField(required=True, max_length=EMAIL_MAX_LENGTH)
+
+    def validate(self, attrs):
+        valid_data = super().validate(attrs)
+        username = valid_data.get('username')
+        email = valid_data.get('email')
+        result = User.objects.filter(
+            Q(username=username) | Q(email=email)
+        ).aggregate(
+            username_count=Count(Case(When(username=username, then=1))),
+            email_count=Count(Case(When(email=email, then=1))),
+            both_count=Count(
+                Case(When(username=username, email=email, then=1))
+            )
+        )
+        if result['both_count'] > 0:
+            return valid_data
+        if result['email_count'] > 0:
+            raise serializers.ValidationError({'email': [
+                f'Email "{email}" уже зарегистрирован.'
+            ]})
+        if result['username_count'] > 0:
+            raise serializers.ValidationError({'username': [
+                f'Пользователь "{username}" уже зарегистрироват.'
+            ]})
+        return valid_data
 
 
 class UserTokenObtainSerializer(serializers.Serializer):
