@@ -1,38 +1,38 @@
-import re
-
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Genre, Title
 from users.constants import UserRoles
 
-from .constants import (
-    RESERVED_USERNAMES, USERNAME_MAX_LENGTH, EMAIL_MAX_LENGTH
-)
+from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()
 
 
-def validator_username(value):
-    """Валидатор на имя пользователя."""
-    if value in RESERVED_USERNAMES:
+class UsernameValidator:
+    """Валидатор имени пользователя."""
+    def validate(self, value):
+        if value not in RESERVED_USERNAMES:
+            return value
         raise serializers.ValidationError(
             f'Зарезервированного пользователь "{value}" '
             'нельзя использовать.'
-        )
-    if not re.match('^[\\w.@+-]+\\Z', value):
-        raise serializers.ValidationError(
-            'Имя пользователь может содержать только '
-            'буквы, цифры, точку, _, @, +, -.'
         )
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-    username = serializers.CharField(required=True)
-    email = serializers.EmailField(required=True)
-    role = serializers.ChoiceField(choices=UserRoles.CHOICES)
+    username = serializers.CharField(
+        required=True,
+        validators=(UniqueValidator(queryset=User.objects.all()),)
+    )
+    email = serializers.EmailField(
+        required=True,
+        validators=(UniqueValidator(queryset=User.objects.all()),)
+    )
+    role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
         model = User
@@ -40,29 +40,21 @@ class UserSerializer(serializers.ModelSerializer):
             'username', 'email', 'first_name', 'last_name', 'bio', 'role',
         )
 
-    def validate_username(self, value):
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError(
-                f'Пользователь с именем "{value}" уже существует.'
-            )
-
 
 class UserEmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
-
-    username = serializers.CharField(
-        required=True, max_length=USERNAME_MAX_LENGTH,
-        validators=(validator_username,)
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX, required=True,
+        max_length=150, validators=(UsernameValidator,)
     )
-    email = serializers.EmailField(required=True, max_length=EMAIL_MAX_LENGTH)
+    email = serializers.EmailField(required=True, max_length=254)
 
 
 class UserTokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
-
-    username = serializers.CharField(
-        required=True, max_length=USERNAME_MAX_LENGTH,
-        validators=(validator_username,)
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX, required=True,
+        max_length=150, validators=(UsernameValidator,)
     )
     confirmation_code = serializers.UUIDField(required=True)
 
