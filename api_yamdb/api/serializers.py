@@ -65,7 +65,7 @@ class UserTokenObtainSerializer(serializers.Serializer):
         required=True, max_length=USERNAME_MAX_LENGTH,
         validators=(validator_username,)
     )
-    confirmation_code = serializers.UUIDField(required=True)
+    confirmation_code = serializers.CharField(required=True)
 
 
 class CategorySerializer(serializers.ModelSerializer):
