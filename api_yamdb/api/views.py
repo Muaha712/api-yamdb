@@ -102,7 +102,7 @@ class UsersViewSet(viewsets.ModelViewSet):
     def perform_destroy(self, instance):
         if self.is_special_users():
             raise self.http_method_not_allowed(self.request)
-        super().perform_destroy(isinstance)
+        super().perform_destroy(instance)
 
 
 class TitleViewSet(viewsets.ModelViewSet):
