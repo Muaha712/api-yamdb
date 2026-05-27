@@ -5,7 +5,6 @@ from users.constants import UserRoles
 METHODS_FOR_CHANGE = ('PATCH', 'PUT', 'DELETE',)
 
 
-# User managment
 class IsAdministrator(permissions.BasePermission):
     """Проверяет, что пользователь аутентифицирован в роли 'admin'."""
     def has_permission(self, request, view):
@@ -16,7 +15,6 @@ class IsAdministrator(permissions.BasePermission):
         ))
 
 
-# Category & gendre & titles
 class IsAdministratorOrReadOnly(IsAdministrator):
     """Чтение всем, изменение только пользователю в роли Администратора."""
     def has_permission(self, request, view):
@@ -25,7 +23,6 @@ class IsAdministratorOrReadOnly(IsAdministrator):
         ))
 
 
-# review & comments
 class IsSupervisorOrReadOnly(permissions.IsAuthenticatedOrReadOnly):
     """
     Чтение всем, добавление любому аутентифицированному пользователю,

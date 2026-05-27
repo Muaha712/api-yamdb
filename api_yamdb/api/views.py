@@ -8,7 +8,6 @@ from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
-from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -27,48 +26,49 @@ from .serializers import (
 from .constants import RESERVED_USERNAMES
 from .permissions import (
     IsAdministrator,
-    IsSupervisorOrReadOnly
+    IsAdministratorOrReadOnly,
+    IsSupervisorOrReadOnly,
 )
 from .viewsets import CreateListDestroyViewSet
 
 User = get_user_model()
 
 
-class IsAdminOrReadOnly(BasePermission):
-    """Разрешает чтение всем, изменение только администратору."""
+# class IsAdminOrReadOnly(BasePermission):
+#     """Разрешает чтение всем, изменение только администратору."""
 
-    def has_permission(self, request, view):
-        return (
-            request.method in SAFE_METHODS
-            or request.user.is_authenticated
-            and (
-                request.user.is_staff
-                or request.user.is_superuser
-                or getattr(request.user, 'role', None) == 'admin'
-            )
-        )
+#     def has_permission(self, request, view):
+#         return (
+#             request.method in SAFE_METHODS
+#             or request.user.is_authenticated
+#             and (
+#                 request.user.is_staff
+#                 or request.user.is_superuser
+#                 or getattr(request.user, 'role', None) == 'admin'
+#             )
+#         )
 
 
-class IsAuthorModeratorAdminOrReadOnly(BasePermission):
-    """Права автора, модератора или администратора."""
+# class IsAuthorModeratorAdminOrReadOnly(BasePermission):
+#     """Права автора, модератора или администратора."""
 
-    def has_permission(self, request, view):
-        return (
-            request.method in SAFE_METHODS
-            or request.user.is_authenticated
-        )
+#     def has_permission(self, request, view):
+#         return (
+#             request.method in SAFE_METHODS
+#             or request.user.is_authenticated
+#         )
 
-    def has_object_permission(self, request, view, obj):
-        return (
-            request.method in SAFE_METHODS
-            or obj.author == request.user
-            or request.user.is_staff
-            or request.user.is_superuser
-            or getattr(request.user, 'role', None) in (
-                'admin',
-                'moderator',
-            )
-        )
+#     def has_object_permission(self, request, view, obj):
+#         return (
+#             request.method in SAFE_METHODS
+#             or obj.author == request.user
+#             or request.user.is_staff
+#             or request.user.is_superuser
+#             or getattr(request.user, 'role', None) in (
+#                 'admin',
+#                 'moderator',
+#             )
+#         )
 
 
 class AuthenticationViewSet(viewsets.GenericViewSet):
@@ -174,7 +174,7 @@ class TitleViewSet(viewsets.ModelViewSet):
     )
     serializer_class = TitleSerializer
     pagination_class = LimitOffsetPagination
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = (IsAdministratorOrReadOnly,)
     http_method_names = ['get', 'post', 'patch', 'delete']
 
     def get_queryset(self):
@@ -210,7 +210,7 @@ class CategoryViewSet(CreateListDestroyViewSet):
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
     lookup_field = 'slug'
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = (IsAdministratorOrReadOnly,)
 
 
 class GenreViewSet(CreateListDestroyViewSet):
@@ -221,62 +221,55 @@ class GenreViewSet(CreateListDestroyViewSet):
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
     lookup_field = 'slug'
-    permission_classes = [IsAdminOrReadOnly]
+    permission_classes = (IsAdministratorOrReadOnly,)
 
 
 class ReviewViewSet(viewsets.ModelViewSet):
     """ViewSet для отзывов."""
 
     serializer_class = ReviewSerializer
-    permission_classes = [IsAuthorModeratorAdminOrReadOnly]
+    permission_classes = (IsSupervisorOrReadOnly,)
+    title_id_name = 'title_id'
 
-    http_method_names = ['get', 'post', 'patch', 'delete']
+    def get_title_object(self):
+        return get_object_or_404(
+            Title, id=self.kwargs.get('title_id')
+        )
 
     def get_queryset(self):
-        title = get_object_or_404(
-            Title,
-            id=self.kwargs.get('title_id')
-        )
-        return title.reviews.all()
+        return Review.objects.filter(
+            title=self.get_title_object()
+        ).all()
 
     def perform_create(self, serializer):
-        title = get_object_or_404(
-            Title,
-            id=self.kwargs.get('title_id')
-        )
         serializer.save(
             author=self.request.user,
-            title=title,
+            title=self.get_title_object(),
         )
 
 
 class CommentViewSet(viewsets.ModelViewSet):
-    """ViewSet для комментариев."""
+    """ViewSet для комментариев к отзывам на произведения."""
 
-    serializer_class = CommentSerializer
-    permission_classes = [IsAuthorModeratorAdminOrReadOnly]
-
-    http_method_names = ['get', 'post', 'patch', 'delete']
-
-    def get_queryset(self):
-        review = get_object_or_404(
-            Review,
-            id=self.kwargs.get('review_id')
-        )
-        return review.comments.all()
-
-    def perform_create(self, serializer):
-        review = get_object_or_404(
-            Review,
-            id=self.kwargs.get('review_id')
-        )
-        serializer.save(
-            author=self.request.user,
-            review=review,
-        )
-    queryset = Comment.objects.all()
     serializer_class = CommentSerializer
     permission_classes = (IsSupervisorOrReadOnly,)
+    title_id_name = 'title_id'
+    review_id_name = 'review_id'
+
+    def get_review_object(self):
+        return get_object_or_404(
+            Review,
+            id=self.kwargs.get(self.review_id_name),
+            title=self.kwargs.get(self.title_id_name),
+        )
+
+    def get_queryset(self):
+        return Comment.objects.filter(
+            review=self.get_review_object()
+        ).all()
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
+        serializer.save(
+            author=self.request.user,
+            review=self.get_review_object(),
+        )
