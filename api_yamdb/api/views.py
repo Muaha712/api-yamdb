@@ -94,6 +94,11 @@ class UsersViewSet(viewsets.ModelViewSet):
             raise PermissionDenied()
         return self.request.user
 
+    def get_permissions(self):
+        if self.is_special_users():
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
     def perform_destroy(self, instance):
         if self.is_special_users():
             raise self.http_method_not_allowed(self.request)
