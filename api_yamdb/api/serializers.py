@@ -5,13 +5,12 @@ from django.contrib.auth import get_user_model
 from django.db.models import Case, Count, Q, When
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Genre, Title
 from users.constants import UserRoles
 
-from .constants import (
-    RESERVED_USERNAMES, USERNAME_MAX_LENGTH, EMAIL_MAX_LENGTH
-)
+from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()
 
@@ -82,7 +81,7 @@ class EmailConfirmationSerializer(serializers.Serializer):
         required=True, max_length=USERNAME_MAX_LENGTH,
         validators=(UsernameEmailValidators.validator_username,)
     )
-    email = serializers.EmailField(required=True, max_length=EMAIL_MAX_LENGTH)
+    email = serializers.EmailField(required=True, max_length=254)
 
     def validate(self, attrs):
         valid_data = super().validate(attrs)
