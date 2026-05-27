@@ -1,26 +1,33 @@
-from uuid import uuid4 as uuid
-
+from django.conf import settings
+from django.core.mail import send_mail
 from django.contrib.auth import get_user_model
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from rest_framework import filters, permissions, status, views, viewsets
+
+from rest_framework import filters, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Comment, Genre, Review, Title
-from .mixins import UserConfirmationMixin
 from .serializers import (
     CategorySerializer,
     CommentSerializer,
+    EmailConfirmationSerializer,
     GenreSerializer,
     ReviewSerializer,
     TitleCreateSerializer,
     TitleSerializer,
-    UserEmailConfirmationSerializer,
+    TokenObtainSerializer,
     UserSerializer,
-    UserTokenObtainSerializer,
+)
+from .constants import RESERVED_USERNAMES
+from .permissions import (
+    IsAdministrator,
+    IsSupervisorOrReadOnly
 )
 from .viewsets import CreateListDestroyViewSet
 
@@ -64,9 +71,15 @@ class IsAuthorModeratorAdminOrReadOnly(BasePermission):
         )
 
 
-class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
-    """Вьюшка для отправки кода подтверждения на email."""
-    serializer_class = UserEmailConfirmationSerializer
+class AuthenticationViewSet(viewsets.GenericViewSet):
+    """Аутентификация и регистрация пользователя."""
+
+    permission_classes = (permissions.AllowAny,)
+    http_method_names = ('post',)
+    serializers_classes = {
+        'signup': EmailConfirmationSerializer,
+        'token': TokenObtainSerializer,
+    }
 
     def get_serializer_class(self):
         return self.serializers_classes.get(self.action)
@@ -107,7 +120,7 @@ class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
             recipient_list=[user.email],
             fail_silently=True,
             message=f"""
-Здравствуйте, {user.username}!
+Здравствуйте, {user.full_name}!
 
 Ваш код подтверждения для получения токена: {user.confirmation_code}
 Код действует, пока не будет обновлен повторно.
@@ -132,23 +145,23 @@ class UsersViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def is_special_users(self):
+    def is_special_user(self):
         return self.kwargs.get('name') in RESERVED_USERNAMES
 
     def get_object(self):
-        if not self.is_special_users():
+        if not self.is_special_user():
             return super().get_object()
         if not self.request.user.is_authenticated:
             raise PermissionDenied()
         return self.request.user
 
     def get_permissions(self):
-        if self.is_special_users():
+        if self.is_special_user():
             return [permissions.IsAuthenticated()]
         return super().get_permissions()
 
     def perform_destroy(self, instance):
-        if self.is_special_users():
+        if self.is_special_user():
             raise self.http_method_not_allowed(self.request)
         super().perform_destroy(instance)
 
@@ -209,7 +222,6 @@ class GenreViewSet(CreateListDestroyViewSet):
     search_fields = ('=name', '=slug')
     lookup_field = 'slug'
     permission_classes = [IsAdminOrReadOnly]
-
 
 
 class ReviewViewSet(viewsets.ModelViewSet):

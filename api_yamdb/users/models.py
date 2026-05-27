@@ -12,19 +12,36 @@ class User(AbstractUser):
         max_length=96,
         choices=UserRoles.CHOICES,
         default=UserRoles.USER,
+        help_text='Роль пользователя.'
     )
     bio = models.TextField(
-        'Биография', max_length=512, blank=True,
+        'Биография',
+        blank=True,
+        max_length=512,
         help_text='Биография пользователя. Максимум 512 символов.',
     )
     confirmation_code = models.UUIDField(
-        'Код подтверждения', editable=False, blank=True, null=True,
+        'Код подтверждения',
+        blank=True,
+        null=True,
+        editable=False,
+        max_length=40,
     )
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=['username', 'email'],
-                name='unique_username_email'
-            )
+                fields=['username'],
+                name='unique_username'
+            ),
+            models.UniqueConstraint(
+                fields=['email'],
+                name='unique_email'
+            ),
         ]
+
+    @property
+    def full_name(self):
+        if self.first_name or self.last_name:
+            return f"{self.first_name} {self.last_name}".strip()
+        return self.username
