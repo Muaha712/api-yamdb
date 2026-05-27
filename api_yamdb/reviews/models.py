@@ -10,6 +10,8 @@ User = get_user_model()
 
 
 class Category(models.Model):
+    """Категория произведения."""
+
     name = models.CharField('Название', max_length=256)
     slug = models.SlugField(unique=True)
 
@@ -18,6 +20,8 @@ class Category(models.Model):
 
 
 class Genre(models.Model):
+    """Жанр произведения."""
+
     name = models.CharField('Название', max_length=256)
     slug = models.SlugField(unique=True)
 
@@ -26,18 +30,34 @@ class Genre(models.Model):
 
 
 class Title(models.Model):
+    """Произведение."""
+
     name = models.CharField('Название', max_length=256)
+
     year = models.PositiveSmallIntegerField(
+        'Год выпуска',
         validators=[
             MinValueValidator(1900),
             MaxValueValidator(datetime.now().year),
         ]
     )
+
     category = models.ForeignKey(
         Category,
         on_delete=models.SET_NULL,
         null=True,
         related_name='titles',
+        verbose_name='Категория',
+    )
+
+    description = models.TextField(
+        'Описание',
+        blank=True,
+    )
+
+    genre = models.ManyToManyField(
+        Genre,
+        verbose_name='Жанр',
     )
 
     def __str__(self):
@@ -50,16 +70,17 @@ class Review(models.Model):
     title = models.ForeignKey(
         Title,
         on_delete=models.CASCADE,
-        related_name='reviews',
         verbose_name='Произведение',
     )
+
     text = models.TextField('Текст отзыва')
+
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name='reviews',
         verbose_name='Автор',
     )
+
     score = models.PositiveSmallIntegerField(
         'Оценка',
         validators=[
@@ -67,6 +88,7 @@ class Review(models.Model):
             MaxValueValidator(10),
         ],
     )
+
     pub_date = models.DateTimeField(
         'Дата публикации',
         auto_now_add=True,
@@ -74,12 +96,15 @@ class Review(models.Model):
 
     class Meta:
         ordering = ('-pub_date',)
+        default_related_name = 'reviews'
+
         constraints = [
             models.UniqueConstraint(
                 fields=('title', 'author'),
                 name='unique_review_for_title_author',
             )
         ]
+
         verbose_name = 'Отзыв'
         verbose_name_plural = 'Отзывы'
 
@@ -93,16 +118,17 @@ class Comment(models.Model):
     review = models.ForeignKey(
         Review,
         on_delete=models.CASCADE,
-        related_name='comments',
         verbose_name='Отзыв',
     )
+
     text = models.TextField('Текст комментария')
+
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
-        related_name='comments',
         verbose_name='Автор',
     )
+
     pub_date = models.DateTimeField(
         'Дата публикации',
         auto_now_add=True,
@@ -110,6 +136,8 @@ class Comment(models.Model):
 
     class Meta:
         ordering = ('-pub_date',)
+        default_related_name = 'comments'
+
         verbose_name = 'Комментарий'
         verbose_name_plural = 'Комментарии'
 
