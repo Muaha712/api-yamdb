@@ -5,27 +5,27 @@ from django.db.models import Avg
 from django.shortcuts import get_object_or_404
 
 from rest_framework import filters, permissions, status, viewsets
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
-from reviews.models import Category, Genre, Title, Comment, Review
-from .permissions import IsSupervisorOrReadOnly
+from reviews.models import Category, Comment, Genre, Title, Review
 from .constants import RESERVED_USERNAMES
 from .permissions import (
-    IsAdministrator
+    IsAdministrator,
+    IsSupervisorOrReadOnly
 )
 from .serializers import (
     CategorySerializer,
+    CommentSerializer,
     EmailConfirmationSerializer,
     GenreSerializer,
+    ReviewSerializer,
     TitleSerializer,
     TokenObtainSerializer,
-    UserSerializer,
-    CommentSerializer,
-    ReviewSerializer
+    UserSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
@@ -34,6 +34,7 @@ User = get_user_model()
 
 class AuthenticationViewSet(viewsets.GenericViewSet):
     """Аутентификация и регистрация пользователя."""
+
     permission_classes = (permissions.AllowAny,)
     http_method_names = ('post',)
     serializers_classes = {
@@ -80,7 +81,7 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             recipient_list=[user.email],
             fail_silently=True,
             message=f"""
-Здравствуйте, {user.username}!
+Здравствуйте, {user.full_name}!
 
 Ваш код подтверждения для получения токена: {user.confirmation_code}
 Код действует, пока не будет обновлен повторно.
@@ -105,23 +106,23 @@ class UsersViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def is_special_users(self):
+    def is_special_user(self):
         return self.kwargs.get('name') in RESERVED_USERNAMES
 
     def get_object(self):
-        if not self.is_special_users():
+        if not self.is_special_user():
             return super().get_object()
         if not self.request.user.is_authenticated:
             raise PermissionDenied()
         return self.request.user
 
     def get_permissions(self):
-        if self.is_special_users():
+        if self.is_special_user():
             return [permissions.IsAuthenticated()]
         return super().get_permissions()
 
     def perform_destroy(self, instance):
-        if self.is_special_users():
+        if self.is_special_user():
             raise self.http_method_not_allowed(self.request)
         super().perform_destroy(instance)
 
