@@ -11,7 +11,7 @@ from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
-from reviews.models import Category, Genre, Title
+from reviews.models import Category, Genre, Title, Comment, Review
 from .constants import RESERVED_USERNAMES
 from .mixins import UserConfirmationMixin
 from .permissions import (
@@ -24,6 +24,8 @@ from .serializers import (
     TitleSerializer,
     TokenObtainSerializer,
     UserSerializer,
+    CommentSerializer,
+    ReviewSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
@@ -150,3 +152,24 @@ class GenreViewSet(CreateListDestroyViewSet):
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
     permission_classes = []
+
+class ReviewViewSet(viewsets.ModelViewSet):
+    """ViewSet для отзывов."""
+
+    queryset = Review.objects.all()
+    serializer_class = ReviewSerializer
+    permission_classes = (IsAuthenticatedOrReadOnly,)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+
+class CommentViewSet(viewsets.ModelViewSet):
+    """ViewSet для комментариев."""
+
+    queryset = Comment.objects.all()
+    serializer_class = CommentSerializer
+    permission_classes = (IsAuthenticatedOrReadOnly,)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
