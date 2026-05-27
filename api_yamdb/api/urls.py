@@ -6,6 +6,8 @@ from .views import (
     CategoryViewSet,
     GenreViewSet,
     TitleViewSet,
+    TokenObtainConfirmationView,
+    UserEmailConfirmationView,
     UsersViewSet
 )
 
