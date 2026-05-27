@@ -1,11 +1,10 @@
-from uuid import uuid4 as uuid
-
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from rest_framework import filters, permissions, status, views, viewsets
+from rest_framework import filters, permissions, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
@@ -13,22 +12,59 @@ from rest_framework_simplejwt.tokens import AccessToken
 from reviews.models import Category, Genre, Title
 from .serializers import (
     CategorySerializer,
+    EmailConfirmationSerializer,
     GenreSerializer,
     TitleSerializer,
-    UserEmailConfirmationSerializer,
+    TokenObtainSerializer,
     UserSerializer,
-    UserTokenObtainSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
 User = get_user_model()
 
 
-class UserEmailConfirmationView(views.APIView):
-    """Вьюшка для отправки кода подтверждения на email."""
+class AuthenticationViewSet(viewsets.GenericViewSet):
+    """Аутентификация и регистрация пользователя."""
     permission_classes = (permissions.AllowAny,)
+    http_method_names = ('post',)
+    serializers_classes = {
+        'signup': EmailConfirmationSerializer,
+        'token': TokenObtainSerializer,
+    }
 
-    def send_email_message(self, user):
+    def get_serializer_class(self):
+        return self.serializers_classes.get(self.action)
+
+    @action(methods=['post'], detail=False)
+    def signup(self, request):
+        """Запрос кода потверждения."""
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user, _ = User.objects.get_or_create(
+            username=serializer.validated_data.get('username'),
+            defaults={'email': serializer.validated_data.get('email')}
+        )
+        user.confirmation_code = serializer.generate_code(user.email)
+        self._send_email_message(user)
+        user.save()
+        return Response(serializer.validated_data)
+
+    @action(methods=['post'], detail=False)
+    def token(self, request):
+        """Запрос токена по коду подтверждения."""
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user = get_object_or_404(
+            User, username=serializer.validated_data.get('username')
+        )
+        if serializer.confirm_code(user.confirmation_code):
+            return Response({'token': str(AccessToken.for_user(user))})
+        return Response({'confirmation_code': [
+            f'"{serializer.validated_data.get('confirmation_code', '-')}" '
+            f'не пренадлежит пользователю "{user.username}".'
+        ]}, status=status.HTTP_400_BAD_REQUEST)
+
+    def _send_email_message(self, user):
         return send_mail(
             subject='Код подтверждения от YamDb.',
             from_email=None,
@@ -39,63 +75,12 @@ class UserEmailConfirmationView(views.APIView):
 
 Ваш код подтверждения для получения токена: {user.confirmation_code}
 Код действует, пока не будет обновлен повторно.
-Полученный по нему токен будет действовать:
-    {settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']}.
+Полученный по нему токен будет действовать: \
+{(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
 
 Если вы не запрашивали этот код, просто проигнорируйте письмо.
             """,
         )
-
-    def post(self, request):
-        serializer = UserEmailConfirmationSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        validated_data = serializer.validated_data
-        user, _ = User.objects.get_or_create(
-            username=validated_data.get('username'),
-            defaults={
-                'email': validated_data.get('email')
-            }
-        )
-        if user.email and user.email == validated_data.get('email'):
-            user.confirmation_code = uuid()
-            if self.send_email_message(user):
-                user.save()
-                return Response(validated_data, status=status.HTTP_200_OK)
-
-            return Response({'error': (
-                f'Ошибка отправки письма на почту "{user.email}". '
-                'Попробуйте запросить код подтверждения позже.'
-            )}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-
-        return Response({
-            'email': [
-                f'"{validated_data.get('email', '-пусто-')}" не пренадлежит '
-                f'пользователю "{user.username}".'
-            ]
-        }, status=status.HTTP_400_BAD_REQUEST)
-
-
-class TokenObtainConfirmationView(views.APIView):
-    """Вьюшка для получения токена по коду подтверждения."""
-    permission_classes = (permissions.AllowAny,)
-
-    def post(self, request):
-        serializer = UserTokenObtainSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        validated_data = serializer.validated_data
-        user = get_object_or_404(
-            User, username=validated_data.get('username')
-        )
-        if user.confirmation_code and (
-            user.confirmation_code == validated_data.get('confirmation_code')
-        ):
-            return Response({
-                'token': str(AccessToken.for_user(user))
-            }, status=status.HTTP_200_OK)
-
-        return Response({
-            'confirmation_code': ['Невалидный проверочный код.']
-        }, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UsersViewSet(viewsets.ModelViewSet):
