@@ -1,4 +1,3 @@
-import re
 from uuid import uuid4 as uuid
 
 from django.contrib.auth import get_user_model
@@ -10,7 +9,6 @@ from rest_framework.validators import UniqueValidator
 from reviews.models import Category, Genre, Title, Comment, Review
 
 from users.constants import UserRoles
-
 from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()
@@ -25,11 +23,6 @@ class UsernameEmailValidators:
             raise serializers.ValidationError(
                 f'Зарезервированного пользователь "{value}" '
                 'нельзя использовать.'
-            )
-        if not re.match('^[\\w.@+-]+\\Z', value):
-            raise serializers.ValidationError(
-                'Имя пользователь может содержать только '
-                'буквы, цифры, точку, _, @, +, -.'
             )
         return value
 
@@ -52,11 +45,18 @@ class UsernameEmailValidators:
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-    username = serializers.CharField(
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX,
         required=True, max_length=150,
-        validators=(validator_username,)
+        validators=(
+            UsernameEmailValidators.validator_username,
+            UniqueValidator(queryset=User.objects.all()),
+        )
     )
-    email = serializers.EmailField(required=True, max_length=254)
+    email = serializers.EmailField(
+        required=True, max_length=254,
+        validators=(UniqueValidator(queryset=User.objects.all()),)
+    )
     role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
@@ -77,9 +77,9 @@ class UserSerializer(serializers.ModelSerializer):
 
 class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
-
-    username = serializers.CharField(
-        required=True, max_length=USERNAME_MAX_LENGTH,
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX,
+        required=True, max_length=150,
         validators=(UsernameEmailValidators.validator_username,)
     )
     email = serializers.EmailField(required=True, max_length=254)
@@ -108,8 +108,9 @@ class EmailConfirmationSerializer(serializers.Serializer):
 class TokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
 
-    username = serializers.CharField(
-        required=True, max_length=USERNAME_MAX_LENGTH,
+    username = serializers.RegexField(
+        regex=USERNAME_REGEX,
+        required=True, max_length=150,
         validators=(UsernameEmailValidators.validator_username,)
     )
     confirmation_code = serializers.CharField(required=True)
@@ -162,6 +163,7 @@ class TitleSerializer(serializers.ModelSerializer):
                 'Год не может быть больше текущего.'
             )
         return value
+
 
 class ReviewSerializer(serializers.ModelSerializer):
     """Сериализатор отзывов."""

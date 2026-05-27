@@ -4,7 +4,7 @@ from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
 
-from rest_framework import filters, permissions, status, views, viewsets
+from rest_framework import filters, permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.decorators import action
 from rest_framework.pagination import LimitOffsetPagination
@@ -12,8 +12,8 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Genre, Title, Comment, Review
+from .permissions import IsSupervisorOrReadOnly
 from .constants import RESERVED_USERNAMES
-from .mixins import UserConfirmationMixin
 from .permissions import (
     IsAdministrator
 )
@@ -153,12 +153,13 @@ class GenreViewSet(CreateListDestroyViewSet):
     search_fields = ('=name', '=slug')
     permission_classes = []
 
+
 class ReviewViewSet(viewsets.ModelViewSet):
     """ViewSet для отзывов."""
 
     queryset = Review.objects.all()
     serializer_class = ReviewSerializer
-    permission_classes = (IsAuthenticatedOrReadOnly,)
+    permission_classes = (IsSupervisorOrReadOnly,)
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
@@ -169,7 +170,7 @@ class CommentViewSet(viewsets.ModelViewSet):
 
     queryset = Comment.objects.all()
     serializer_class = CommentSerializer
-    permission_classes = (IsAuthenticatedOrReadOnly,)
+    permission_classes = (IsSupervisorOrReadOnly,)
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)

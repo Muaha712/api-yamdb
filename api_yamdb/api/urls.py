@@ -5,11 +5,9 @@ from .views import (
     AuthenticationViewSet,
     CategoryViewSet,
     CommentViewSet,
-    ReviewViewSet
+    ReviewViewSet,
     GenreViewSet,
     TitleViewSet,
-    TokenObtainConfirmationView,
-    UserEmailConfirmationView,
     UsersViewSet
 )
 
