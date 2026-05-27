@@ -13,7 +13,11 @@ class Category(models.Model):
     """Категория произведения."""
 
     name = models.CharField('Название', max_length=256)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(
+        'Слаг',
+        max_length=50,
+        unique=True,
+    )
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
@@ -23,7 +27,11 @@ class Genre(models.Model):
     """Жанр произведения."""
 
     name = models.CharField('Название', max_length=256)
-    slug = models.SlugField(unique=True)
+    slug = models.SlugField(
+        'Слаг',
+        max_length=50,
+        unique=True,
+    )
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]

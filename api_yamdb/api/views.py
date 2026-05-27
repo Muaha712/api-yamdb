@@ -1,14 +1,21 @@
 from uuid import uuid4 as uuid
 
+from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from django.db.models import Avg
-# from django.core.mail import send_mail
 from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from reviews.models import Category, Genre, Title
+from reviews.models import (
+    Category,
+    Genre,
+    Title,
+    Review,
+    Comment,
+)
 from .mixins import UserConfirmationMixin
 from .serializers import (
     CategorySerializer,
@@ -16,11 +23,51 @@ from .serializers import (
     TitleSerializer,
     UserEmailConfirmationSerializer,
     UserSerializer,
-    UserTokenObtainSerializer
+    UserTokenObtainSerializer,
+    TitleCreateSerializer,
+    ReviewSerializer,
+    CommentSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
 User = get_user_model()
+
+
+class IsAdminOrReadOnly(BasePermission):
+    """Разрешает чтение всем, изменение только администратору."""
+
+    def has_permission(self, request, view):
+        return (
+            request.method in SAFE_METHODS
+            or request.user.is_authenticated
+            and (
+                request.user.is_staff
+                or request.user.is_superuser
+                or getattr(request.user, 'role', None) == 'admin'
+            )
+        )
+
+
+class IsAuthorModeratorAdminOrReadOnly(BasePermission):
+    """Права автора, модератора или администратора."""
+
+    def has_permission(self, request, view):
+        return (
+            request.method in SAFE_METHODS
+            or request.user.is_authenticated
+        )
+
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.method in SAFE_METHODS
+            or obj.author == request.user
+            or request.user.is_staff
+            or request.user.is_superuser
+            or getattr(request.user, 'role', None) in (
+                'admin',
+                'moderator',
+            )
+        )
 
 
 class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
@@ -88,10 +135,38 @@ class UsersViewSet(viewsets.ModelViewSet):
 
 class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
-    queryset = Title.objects.annotate(rating=Avg('reviews__score')).all()
+
+    queryset = Title.objects.annotate(
+        rating=Avg('reviews__score')
+    )
     serializer_class = TitleSerializer
     pagination_class = LimitOffsetPagination
-    permission_classes = []
+    permission_classes = [IsAdminOrReadOnly]
+    http_method_names = ['get', 'post', 'patch', 'delete']
+
+    def get_queryset(self):
+        queryset = self.queryset
+
+        genre = self.request.query_params.get('genre')
+        category = self.request.query_params.get('category')
+        name = self.request.query_params.get('name')
+        year = self.request.query_params.get('year')
+
+        if genre:
+            queryset = queryset.filter(genre__slug=genre)
+        if category:
+            queryset = queryset.filter(category__slug=category)
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+        if year:
+            queryset = queryset.filter(year=year)
+
+        return queryset
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'partial_update'):
+            return TitleCreateSerializer
+        return TitleSerializer
 
 
 class CategoryViewSet(CreateListDestroyViewSet):
@@ -101,7 +176,8 @@ class CategoryViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = []
+    lookup_field = 'slug'
+    permission_classes = [IsAdminOrReadOnly]
 
 
 class GenreViewSet(CreateListDestroyViewSet):
@@ -111,4 +187,57 @@ class GenreViewSet(CreateListDestroyViewSet):
     pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter, )
     search_fields = ('=name', '=slug')
-    permission_classes = []
+    lookup_field = 'slug'
+    permission_classes = [IsAdminOrReadOnly]
+
+
+class ReviewViewSet(viewsets.ModelViewSet):
+    """ViewSet для отзывов."""
+
+    serializer_class = ReviewSerializer
+    permission_classes = [IsAuthorModeratorAdminOrReadOnly]
+
+    http_method_names = ['get', 'post', 'patch', 'delete']
+
+    def get_queryset(self):
+        title = get_object_or_404(
+            Title,
+            id=self.kwargs.get('title_id')
+        )
+        return title.reviews.all()
+
+    def perform_create(self, serializer):
+        title = get_object_or_404(
+            Title,
+            id=self.kwargs.get('title_id')
+        )
+        serializer.save(
+            author=self.request.user,
+            title=title,
+        )
+
+
+class CommentViewSet(viewsets.ModelViewSet):
+    """ViewSet для комментариев."""
+
+    serializer_class = CommentSerializer
+    permission_classes = [IsAuthorModeratorAdminOrReadOnly]
+
+    http_method_names = ['get', 'post', 'patch', 'delete']
+
+    def get_queryset(self):
+        review = get_object_or_404(
+            Review,
+            id=self.kwargs.get('review_id')
+        )
+        return review.comments.all()
+
+    def perform_create(self, serializer):
+        review = get_object_or_404(
+            Review,
+            id=self.kwargs.get('review_id')
+        )
+        serializer.save(
+            author=self.request.user,
+            review=review,
+        )
