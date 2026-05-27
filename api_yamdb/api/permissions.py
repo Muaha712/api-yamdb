@@ -2,42 +2,55 @@ from rest_framework import permissions
 
 from users.constants import UserRoles
 
-METHODS_FOR_CHANGE = ('PATCH', 'PUT', 'DELETE',)
 
-
-# User managment
 class IsAdministrator(permissions.BasePermission):
-    """Проверяет, что пользователь аутентифицирован в роли 'admin'."""
+    """Проверяет, что пользователь аутентифицирован в роли администратора."""
+
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and (
-            request.user.is_superuser or request.user.role and (
-                request.user.role == UserRoles.ADMIN
+        return (
+            request.user.is_authenticated
+            and (
+                request.user.is_superuser
+                or getattr(request.user, 'role', None) == UserRoles.ADMIN
             )
-        ))
+        )
 
 
-# Category & gendre & titles
-class IsAdministratorOrReadOnly(IsAdministrator):
-    """Чтение всем, изменение только пользователю в роли Администратора."""
+class IsAdministratorOrReadOnly(permissions.BasePermission):
+    """Чтение всем, изменение только администратору."""
+
     def has_permission(self, request, view):
-        return bool(request.method in permissions.SAFE_METHODS or (
-            super().has_permission(request, view)
-        ))
-
-
-# review & comments
-class IsSupervisorOrReadOnly(permissions.IsAuthenticatedOrReadOnly):
-    """
-    Чтение всем, добавление любому аутентифицированному пользователю,
-    а изменить/удалить только Автору, Администратору и Модератору.
-    """
-    def has_object_permission(self, request, view, obj):
-        if request.method not in METHODS_FOR_CHANGE:
-            return True
-        return bool(request.user.is_superuser or (
-            request.user == obj.author or request.user.role and (
-                request.user.role == UserRoles.ADMIN or (
-                    request.user.role == UserRoles.MODERATOR
+        return (
+            request.method in permissions.SAFE_METHODS
+            or (
+                request.user.is_authenticated
+                and (
+                    request.user.is_superuser
+                    or getattr(request.user, 'role', None) == UserRoles.ADMIN
                 )
             )
-        ))
+        )
+
+
+class IsSupervisorOrReadOnly(permissions.BasePermission):
+    """
+    Чтение всем, создание любому авторизованному пользователю.
+    Изменение и удаление — автору, администратору или модератору.
+    """
+
+    def has_permission(self, request, view):
+        return (
+            request.method in permissions.SAFE_METHODS
+            or request.user.is_authenticated
+        )
+
+    def has_object_permission(self, request, view, obj):
+        return (
+            request.method in permissions.SAFE_METHODS
+            or obj.author == request.user
+            or request.user.is_superuser
+            or getattr(request.user, 'role', None) in (
+                UserRoles.ADMIN,
+                UserRoles.MODERATOR,
+            )
+        )

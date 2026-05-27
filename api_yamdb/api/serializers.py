@@ -7,11 +7,7 @@ from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Genre, Title, Comment, Review
-
-<<<<<<< HEAD
 from reviews.models import Category, Comment, Genre, Review, Title
-=======
->>>>>>> db263da71c2c4e75e77bae3c835d17aac11efa47
 from users.constants import UserRoles
 from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
@@ -77,6 +73,20 @@ class UserSerializer(serializers.ModelSerializer):
         if instance.role != UserRoles.ADMIN:
             validated_data.pop('role', None)
         return super().update(instance, validated_data)
+
+
+class UserEmailConfirmationSerializer(serializers.Serializer):
+    """Сериализатор запроса получения кода подтверждения."""
+
+    username = serializers.CharField(required=True)
+    email = serializers.EmailField(required=True)
+
+
+class UserTokenObtainSerializer(serializers.Serializer):
+    """Сериализатор получения JWT токена."""
+
+    username = serializers.CharField(required=True)
+    confirmation_code = serializers.UUIDField(required=True)
 
 
 class EmailConfirmationSerializer(serializers.Serializer):
@@ -200,6 +210,7 @@ class ReviewSerializer(serializers.ModelSerializer):
 
         slug_field='username',
         read_only=True,
+    )
 
     class Meta:
         model = Review
