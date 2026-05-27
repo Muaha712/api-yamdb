@@ -35,8 +35,6 @@ api_v1_router.register(
 
 # URL паттерны приложения.
 api_v1_urlpatterns = [
-    path('auth/', include(api_v1_auth_urlpatterns)),
-
     path(
         'titles/<int:title_id>/reviews/',
         ReviewViewSet.as_view({

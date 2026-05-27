@@ -6,12 +6,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
-from reviews.models import Category, Comment, Genre, Title, Review
-
-<<<<<<< HEAD
 from reviews.models import Category, Comment, Genre, Review, Title
-=======
->>>>>>> db263da71c2c4e75e77bae3c835d17aac11efa47
 from users.constants import UserRoles
 from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
@@ -209,9 +204,9 @@ class ReviewSerializer(serializers.ModelSerializer):
     """Сериализатор отзывов."""
 
     author = serializers.SlugRelatedField(
-
         slug_field='username',
         read_only=True,
+    )
 
     class Meta:
         model = Review
