@@ -1,4 +1,8 @@
+import re
+from uuid import uuid4 as uuid
+
 from django.contrib.auth import get_user_model
+from django.db.models import Case, Count, Q, When
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
@@ -11,30 +15,47 @@ from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 User = get_user_model()
 
 
-def validate_username_reserved(value):
-    """Валидатор имени пользователя по зарезервированным именам."""
-    if value in RESERVED_USERNAMES:
-        raise serializers.ValidationError(
-            f'Зарезервированного пользователь "{value}" '
-            'нельзя использовать.'
+class UsernameEmailValidators:
+    """Валидаторы для имени пользователя и его email."""
+    @staticmethod
+    def validator_username(value):
+        """Валидатор на имя пользователя."""
+        if value in RESERVED_USERNAMES:
+            raise serializers.ValidationError(
+                f'Зарезервированного пользователь "{value}" '
+                'нельзя использовать.'
+            )
+        if not re.match('^[\\w.@+-]+\\Z', value):
+            raise serializers.ValidationError(
+                'Имя пользователь может содержать только '
+                'буквы, цифры, точку, _, @, +, -.'
+            )
+        return value
+
+    @staticmethod
+    def exist_username_or_email(username, email):
+        """Проверяет в БД есть ли там запрошенные username или email."""
+        result = User.objects.filter(
+            Q(username=username) | Q(email=email)
+        ).aggregate(
+            username_exist=Count(Case(When(username=username, then=1))),
+            email_exist=Count(Case(When(email=email, then=1))),
+            both_exist=Count(
+                Case(When(username=username, email=email, then=1))
+            )
         )
-    return value
+        return not result['both_exist'] and (
+            result['email_exist'] or result['username_exist']
+        )
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-    username = serializers.RegexField(
-        regex=USERNAME_REGEX,
+    username = serializers.CharField(
         required=True, max_length=150,
-        validators=(
-            validate_username_reserved,
-            UniqueValidator(queryset=User.objects.all()),
-        )
+        validators=(validator_username,)
     )
-    email = serializers.EmailField(
-        required=True, max_length=254,
-        validators=(UniqueValidator(queryset=User.objects.all()),)
-    )
+    email = serializers.EmailField(required=True, max_length=254)
     role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
@@ -42,26 +63,60 @@ class UserSerializer(serializers.ModelSerializer):
         fields = (
             'username', 'email', 'first_name', 'last_name', 'bio', 'role',
         )
+        extra_kwargs = {
+            'first_name': {'max_length': 150},
+            'last_name': {'max_length': 150},
+        }
+
+    def update(self, instance, validated_data):
+        if instance.role != UserRoles.ADMIN:
+            validated_data.pop('role', None)
+        return super().update(instance, validated_data)
 
 
-class UserEmailConfirmationSerializer(serializers.Serializer):
+class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
-    username = serializers.RegexField(
-        regex=USERNAME_REGEX,
-        required=True, max_length=150,
-        validators=(validate_username_reserved,)
+
+    username = serializers.CharField(
+        required=True, max_length=USERNAME_MAX_LENGTH,
+        validators=(UsernameEmailValidators.validator_username,)
     )
     email = serializers.EmailField(required=True, max_length=254)
 
+    def validate(self, attrs):
+        valid_data = super().validate(attrs)
+        username = valid_data.get('username')
+        email = valid_data.get('email')
+        if UsernameEmailValidators.exist_username_or_email(username, email):
+            raise serializers.ValidationError({'error': [
+                f'Пользователь "{username}" или Email "{email}" '
+                'уже зарегистрирован.'
+            ]})
+        return valid_data
 
-class UserTokenObtainSerializer(serializers.Serializer):
+    def generate_code(self, user_email):
+        """Проверяет почту, генерирует код."""
+        email = self.validated_data.get('email')
+        if user_email and user_email == email:
+            return uuid()
+        raise serializers.ValidationError({'email': [
+            f'Запрошен невалидный email адрес "{email}".'
+        ]})
+
+
+class TokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
-    username = serializers.RegexField(
-        regex=USERNAME_REGEX,
-        required=True, max_length=150,
-        validators=(validate_username_reserved,)
+
+    username = serializers.CharField(
+        required=True, max_length=USERNAME_MAX_LENGTH,
+        validators=(UsernameEmailValidators.validator_username,)
     )
-    confirmation_code = serializers.UUIDField(required=True)
+    confirmation_code = serializers.CharField(required=True)
+
+    def confirm_code(self, user_code):
+        return user_code and (
+            str(user_code) == self.validated_data.get('confirmation_code')
+        )
 
 
 class CategorySerializer(serializers.ModelSerializer):

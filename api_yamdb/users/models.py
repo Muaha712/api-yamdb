@@ -20,3 +20,11 @@ class User(AbstractUser):
     confirmation_code = models.UUIDField(
         'Код подтверждения', editable=False, blank=True, null=True,
     )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['username', 'email'],
+                name='unique_username_email'
+            )
+        ]
