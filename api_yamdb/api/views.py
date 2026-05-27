@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
+
 from rest_framework import (
     filters,
     mixins,
@@ -13,8 +14,6 @@ from rest_framework import (
     views,
     viewsets,
 )
-from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import LimitOffsetPagination
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
@@ -34,9 +33,9 @@ from .serializers import (
     ReviewSerializer,
     TitleCreateSerializer,
     TitleSerializer,
+    TokenObtainSerializer,
     UserEmailConfirmationSerializer,
     UserSerializer,
-    UserTokenObtainSerializer,
 )
 
 User = get_user_model()
@@ -55,12 +54,63 @@ class UserEmailConfirmationView(views.APIView):
     """Вьюшка для отправки кода подтверждения на email."""
 
     serializer_class = UserEmailConfirmationSerializer
+    permission_classes = (permissions.AllowAny,)
+
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        username = serializer.validated_data.get('username')
+        email = serializer.validated_data.get('email')
+
+        user, _ = User.objects.get_or_create(
+            username=username,
+            defaults={'email': email},
+        )
+
+        user.confirmation_code = uuid()
+        user.save()
+
+        send_mail(
+            subject='Код подтверждения от YamDb',
+            message=f'Ваш код подтверждения: {user.confirmation_code}',
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[email],
+            fail_silently=True,
+        )
+
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
 
 class TokenObtainConfirmationView(views.APIView):
     """Вьюшка для получения токена по коду подтверждения."""
 
-    serializer_class = UserTokenObtainSerializer
+    serializer_class = TokenObtainSerializer
+    permission_classes = (permissions.AllowAny,)
+
+    def post(self, request):
+        serializer = self.serializer_class(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        username = serializer.validated_data.get('username')
+        confirmation_code = serializer.validated_data.get(
+            'confirmation_code'
+        )
+
+        user = get_object_or_404(User, username=username)
+
+        if str(user.confirmation_code) != str(confirmation_code):
+            return Response(
+                {'confirmation_code': 'Неверный код подтверждения'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        token = AccessToken.for_user(user)
+
+        return Response(
+            {'token': str(token)},
+            status=status.HTTP_200_OK,
+        )
 
 
 class UsersViewSet(viewsets.ModelViewSet):
@@ -76,24 +126,27 @@ class UsersViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def is_special_users(self):
+    def is_special_user(self):
         return self.kwargs.get('name') in RESERVED_USERNAMES
 
     def get_object(self):
-        if not self.is_special_users():
+        if not self.is_special_user():
             return super().get_object()
+
         if not self.request.user.is_authenticated:
-            raise PermissionDenied()
+            raise permissions.PermissionDenied()
+
         return self.request.user
 
     def get_permissions(self):
-        if self.is_special_users():
+        if self.is_special_user():
             return [permissions.IsAuthenticated()]
         return super().get_permissions()
 
     def perform_destroy(self, instance):
-        if self.is_special_users():
+        if self.is_special_user():
             raise self.http_method_not_allowed(self.request)
+
         super().perform_destroy(instance)
 
 
@@ -108,6 +161,7 @@ class TitleViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         queryset = self.queryset
+
         genre = self.request.query_params.get('genre')
         category = self.request.query_params.get('category')
         name = self.request.query_params.get('name')
@@ -115,10 +169,13 @@ class TitleViewSet(viewsets.ModelViewSet):
 
         if genre:
             queryset = queryset.filter(genre__slug=genre)
+
         if category:
             queryset = queryset.filter(category__slug=category)
+
         if name:
             queryset = queryset.filter(name__icontains=name)
+
         if year:
             queryset = queryset.filter(year=year)
 
@@ -161,21 +218,21 @@ class ReviewViewSet(viewsets.ModelViewSet):
     permission_classes = (IsSupervisorOrReadOnly,)
     http_method_names = ('get', 'post', 'patch', 'delete')
 
-    def get_queryset(self):
-        title = get_object_or_404(
+    def get_title_object(self):
+        return get_object_or_404(
             Title,
             id=self.kwargs.get('title_id'),
         )
-        return title.reviews.all()
+
+    def get_queryset(self):
+        return Review.objects.filter(
+            title=self.get_title_object()
+        ).all()
 
     def perform_create(self, serializer):
-        title = get_object_or_404(
-            Title,
-            id=self.kwargs.get('title_id'),
-        )
         serializer.save(
             author=self.request.user,
-            title=title,
+            title=self.get_title_object(),
         )
 
 
@@ -186,19 +243,20 @@ class CommentViewSet(viewsets.ModelViewSet):
     permission_classes = (IsSupervisorOrReadOnly,)
     http_method_names = ('get', 'post', 'patch', 'delete')
 
-    def get_queryset(self):
-        review = get_object_or_404(
+    def get_review_object(self):
+        return get_object_or_404(
             Review,
             id=self.kwargs.get('review_id'),
+            title=self.kwargs.get('title_id'),
         )
-        return review.comments.all()
+
+    def get_queryset(self):
+        return Comment.objects.filter(
+            review=self.get_review_object()
+        ).all()
 
     def perform_create(self, serializer):
-        review = get_object_or_404(
-            Review,
-            id=self.kwargs.get('review_id'),
-        )
         serializer.save(
             author=self.request.user,
-            review=review,
+            review=self.get_review_object(),
         )

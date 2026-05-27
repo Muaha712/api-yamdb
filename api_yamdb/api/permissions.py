@@ -4,7 +4,7 @@ from users.constants import UserRoles
 
 
 class IsAdministrator(permissions.BasePermission):
-    """Проверяет, что пользователь аутентифицирован в роли администратора."""
+    """Проверяет, что пользователь является администратором."""
 
     def has_permission(self, request, view):
         return (
@@ -33,10 +33,7 @@ class IsAdministratorOrReadOnly(permissions.BasePermission):
 
 
 class IsSupervisorOrReadOnly(permissions.BasePermission):
-    """
-    Чтение всем, создание любому авторизованному пользователю.
-    Изменение и удаление — автору, администратору или модератору.
-    """
+    """Чтение всем, изменение автору, админу или модератору."""
 
     def has_permission(self, request, view):
         return (
