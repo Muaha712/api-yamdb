@@ -126,6 +126,13 @@ class UserEmailConfirmationSerializer(serializers.Serializer):
                 'Email уже используется.'
             )
 
+        if User.objects.filter(username=username).exclude(
+            email=email
+        ).exists():
+            raise serializers.ValidationError(
+                'Username уже используется с другим email.'
+            )
+
         return data
 
 
