@@ -1,4 +1,5 @@
 from uuid import uuid4 as uuid
+import re
 
 from django.contrib.auth import get_user_model
 from django.db.models import Case, Count, Q, When
@@ -12,6 +13,24 @@ from users.constants import UserRoles
 from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()
+
+def validate_username(value):
+    if value == 'me':
+        raise serializers.ValidationError(
+            'Использовать имя "me" запрещено.'
+        )
+
+    if len(value) > 150:
+        raise serializers.ValidationError(
+            'Username не может быть длиннее 150 символов.'
+        )
+
+    if not re.match(r'^[\w.@+-]+\Z', value):
+        raise serializers.ValidationError(
+            'Недопустимые символы в username.'
+        )
+
+    return value
 
 
 class UsernameEmailValidators:
@@ -87,8 +106,27 @@ class UserSerializer(serializers.ModelSerializer):
 class UserEmailConfirmationSerializer(serializers.Serializer):
     """Сериализатор запроса получения кода подтверждения."""
 
-    username = serializers.CharField(required=True)
-    email = serializers.EmailField(required=True)
+    username = serializers.CharField(
+        max_length=150,
+        validators=[validate_username],
+    )
+
+    email = serializers.EmailField(
+        max_length=254,
+    )
+
+    def validate(self, data):
+        email = data.get('email')
+        username = data.get('username')
+
+        if User.objects.filter(email=email).exclude(
+            username=username
+        ).exists():
+            raise serializers.ValidationError(
+                'Email уже используется.'
+            )
+
+        return data
 
 
 class UserTokenObtainSerializer(serializers.Serializer):
