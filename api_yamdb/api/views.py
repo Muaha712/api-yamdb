@@ -10,7 +10,11 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Genre, Title
+from .constants import RESERVED_USERNAMES
 from .mixins import UserConfirmationMixin
+from .permissions import (
+    IsAdministrator
+)
 from .serializers import (
     CategorySerializer,
     GenreSerializer,
@@ -70,32 +74,30 @@ class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
 class UsersViewSet(viewsets.ModelViewSet):
     """Вьюсет для модели User."""
     lookup_field = 'username'
-    lookup_url_kwarg = 'profile'
-    queryset = User.objects.all()
+    lookup_url_kwarg = 'name'
 
-    permission_classes = [permissions.AllowAny]  # Заглушка для всех.
+    queryset = User.objects.all()
+    permission_classes = (IsAdministrator,)
+    http_method_names = ('get', 'post', 'patch', 'delete',)
 
     serializer_class = UserSerializer
-    pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def get_object(self):
-        if self.kwargs.get('profile') == 'me':
-            if not self.request.user.is_authenticated:
-                raise PermissionDenied("Доступ запрещен")
-            return self.request.user
-        return super().get_object()
+    def is_special_users(self):
+        return self.kwargs.get('name') in RESERVED_USERNAMES
 
-    def destroy(self, request, *args, **kwargs):
-        if self.kwargs.get('profile') == 'me':
-            return Response({
-                'error': 'Доступ запрещён'
-            }, status=status.HTTP_403_FORBIDDEN)
-        instance = self.get_object()
-        deleted_user = self.get_serializer(instance).data
-        self.perform_destroy(instance)
-        return Response(deleted_user, status=status.HTTP_200_OK)
+    def get_object(self):
+        if not self.is_special_users():
+            return super().get_object()
+        if not self.request.user.is_authenticated:
+            raise PermissionDenied()
+        return self.request.user
+
+    def perform_destroy(self, instance):
+        if self.is_special_users():
+            raise self.http_method_not_allowed(self.request)
+        super().perform_destroy(isinstance)
 
 
 class TitleViewSet(viewsets.ModelViewSet):
