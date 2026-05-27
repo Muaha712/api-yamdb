@@ -128,3 +128,9 @@ REST_FRAMEWORK = {
     ),
     'PAGE_SIZE': 10,
 }
+
+# Email
+
+EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
+DEFAULT_FROM_EMAIL = 'admin@yamdb.ru'

@@ -1,32 +1,26 @@
 from uuid import uuid4 as uuid
 
-from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from django.db.models import Avg
+from django.shortcuts import get_object_or_404
 from rest_framework import filters, permissions, status, views, viewsets
 from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
-from rest_framework.permissions import SAFE_METHODS, BasePermission
 
-from reviews.models import (
-    Category,
-    Genre,
-    Title,
-    Review,
-    Comment,
-)
+from reviews.models import Category, Comment, Genre, Review, Title
 from .mixins import UserConfirmationMixin
 from .serializers import (
     CategorySerializer,
+    CommentSerializer,
     GenreSerializer,
+    ReviewSerializer,
+    TitleCreateSerializer,
     TitleSerializer,
     UserEmailConfirmationSerializer,
     UserSerializer,
     UserTokenObtainSerializer,
-    TitleCreateSerializer,
-    ReviewSerializer,
-    CommentSerializer
 )
 from .viewsets import CreateListDestroyViewSet
 
@@ -74,63 +68,89 @@ class UserEmailConfirmationView(UserConfirmationMixin, views.APIView):
     """Вьюшка для отправки кода подтверждения на email."""
     serializer_class = UserEmailConfirmationSerializer
 
-    def post(self, request):
-        user, data = self.get_prepared_data(request)
-        if user.email and user.email == data.get('email', None):
-            user.confirmation_code = uuid()
-            user.save()
+    def get_serializer_class(self):
+        return self.serializers_classes.get(self.action)
 
-            print(
-                f'Для пользователя "{str(user)}" '
-                f'код подтверждения будет "{str(user.confirmation_code)}"'
-            )
+    @action(methods=['post'], detail=False)
+    def signup(self, request):
+        """Запрос кода потверждения."""
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user, _ = User.objects.get_or_create(
+            username=serializer.validated_data.get('username'),
+            defaults={'email': serializer.validated_data.get('email')}
+        )
+        user.confirmation_code = serializer.generate_code(user.email)
+        self._send_email_message(user)
+        user.save()
+        return Response(serializer.validated_data)
 
-            return Response(
-                data, status=status.HTTP_200_OK
-            )
-        return Response({
-            'email': [
-                f'"{data.get('email', '-пусто-')}" не пренадлежит '
-                f'пользователю "{user.username}".'
-            ]
-        }, status=status.HTTP_400_BAD_REQUEST)
+    @action(methods=['post'], detail=False)
+    def token(self, request):
+        """Запрос токена по коду подтверждения."""
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user = get_object_or_404(
+            User, username=serializer.validated_data.get('username')
+        )
+        if serializer.confirm_code(user.confirmation_code):
+            return Response({'token': str(AccessToken.for_user(user))})
+        return Response({'confirmation_code': [
+            f'"{serializer.validated_data.get('confirmation_code', '-')}" '
+            f'не пренадлежит пользователю "{user.username}".'
+        ]}, status=status.HTTP_400_BAD_REQUEST)
 
+    def _send_email_message(self, user):
+        return send_mail(
+            subject='Код подтверждения от YamDb.',
+            from_email=None,
+            recipient_list=[user.email],
+            fail_silently=True,
+            message=f"""
+Здравствуйте, {user.username}!
 
-class TokenObtainConfirmationView(UserConfirmationMixin, views.APIView):
-    """Вьюшка для получения токена по коду подтверждения."""
-    serializer_class = UserTokenObtainSerializer
+Ваш код подтверждения для получения токена: {user.confirmation_code}
+Код действует, пока не будет обновлен повторно.
+Полученный по нему токен будет действовать: \
+{(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
 
-    def post(self, request):
-        user, data = self.get_prepared_data(request)
-        if user.confirmation_code and (
-            data.get('confirmation_code', None) == user.confirmation_code
-        ):
-            return Response({
-                'token': str(AccessToken.for_user(user))
-            }, status=status.HTTP_200_OK)
-        return Response({
-            'confirmation_code': ['Невалидный проверочный код.']
-        }, status=status.HTTP_400_BAD_REQUEST)
+Если вы не запрашивали этот код, просто проигнорируйте письмо.
+            """,
+        )
 
 
 class UsersViewSet(viewsets.ModelViewSet):
     """Вьюсет для модели User."""
     lookup_field = 'username'
-    queryset = User.objects.all()
+    lookup_url_kwarg = 'name'
 
-    authentication_classes = []  # Заглушка на доступ без аутентификации.
-    permission_classes = [permissions.AllowAny]  # Заглушка для всех.
+    queryset = User.objects.all()
+    permission_classes = (IsAdministrator,)
+    http_method_names = ('get', 'post', 'patch', 'delete',)
 
     serializer_class = UserSerializer
-    pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        deleted_user = self.get_serializer(instance).data
-        self.perform_destroy(instance)
-        return Response(deleted_user, status=status.HTTP_200_OK)
+    def is_special_users(self):
+        return self.kwargs.get('name') in RESERVED_USERNAMES
+
+    def get_object(self):
+        if not self.is_special_users():
+            return super().get_object()
+        if not self.request.user.is_authenticated:
+            raise PermissionDenied()
+        return self.request.user
+
+    def get_permissions(self):
+        if self.is_special_users():
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
+    def perform_destroy(self, instance):
+        if self.is_special_users():
+            raise self.http_method_not_allowed(self.request)
+        super().perform_destroy(instance)
 
 
 class TitleViewSet(viewsets.ModelViewSet):
@@ -191,6 +211,7 @@ class GenreViewSet(CreateListDestroyViewSet):
     permission_classes = [IsAdminOrReadOnly]
 
 
+
 class ReviewViewSet(viewsets.ModelViewSet):
     """ViewSet для отзывов."""
 
@@ -241,3 +262,9 @@ class CommentViewSet(viewsets.ModelViewSet):
             author=self.request.user,
             review=review,
         )
+    queryset = Comment.objects.all()
+    serializer_class = CommentSerializer
+    permission_classes = (IsSupervisorOrReadOnly,)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
