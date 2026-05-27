@@ -8,8 +8,7 @@ from .views import (
     ReviewViewSet,
     GenreViewSet,
     TitleViewSet,
-    TokenObtainConfirmationView,
-    UserEmailConfirmationView,
+    AuthenticationViewSet,
     UsersViewSet,
     ReviewViewSet,
     CommentViewSet
