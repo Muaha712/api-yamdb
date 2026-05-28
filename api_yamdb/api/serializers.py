@@ -1,6 +1,3 @@
-from uuid import uuid4 as uuid
-import re
-
 from django.contrib.auth import get_user_model
 from django.db.models import Case, Count, Q, When
 from django.utils import timezone
@@ -14,24 +11,6 @@ from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()
 
-def validate_username(value):
-    if value == 'me':
-        raise serializers.ValidationError(
-            'Использовать имя "me" запрещено.'
-        )
-
-    if len(value) > 150:
-        raise serializers.ValidationError(
-            'Username не может быть длиннее 150 символов.'
-        )
-
-    if not re.match(r'^[\w.@+-]+\Z', value):
-        raise serializers.ValidationError(
-            'Недопустимые символы в username.'
-        )
-
-    return value
-
 
 class UsernameEmailValidators:
     """Валидаторы для имени пользователя и его email."""
@@ -39,6 +18,7 @@ class UsernameEmailValidators:
     @staticmethod
     def validator_username(value):
         """Валидатор на имя пользователя."""
+
         if value in RESERVED_USERNAMES:
             raise serializers.ValidationError(
                 f'Зарезервированного пользователь "{value}" '
@@ -49,6 +29,7 @@ class UsernameEmailValidators:
     @staticmethod
     def exist_username_or_email(username, email):
         """Проверяет в БД есть ли там запрошенные username или email."""
+
         result = User.objects.filter(
             Q(username=username) | Q(email=email)
         ).aggregate(
@@ -98,58 +79,18 @@ class UserSerializer(serializers.ModelSerializer):
         }
 
     def update(self, instance, validated_data):
-        if instance.role != UserRoles.ADMIN:
+        if getattr(instance, 'role', UserRoles.USER) != UserRoles.ADMIN:
             validated_data.pop('role', None)
         return super().update(instance, validated_data)
-
-
-class UserEmailConfirmationSerializer(serializers.Serializer):
-    """Сериализатор запроса получения кода подтверждения."""
-
-    username = serializers.CharField(
-        max_length=150,
-        validators=[validate_username],
-    )
-
-    email = serializers.EmailField(
-        max_length=254,
-    )
-
-    def validate(self, data):
-        email = data.get('email')
-        username = data.get('username')
-
-        if User.objects.filter(email=email).exclude(
-            username=username
-        ).exists():
-            raise serializers.ValidationError(
-                'Email уже используется.'
-            )
-
-        if User.objects.filter(username=username).exclude(
-            email=email
-        ).exists():
-            raise serializers.ValidationError(
-                'Username уже используется с другим email.'
-            )
-
-        return data
-
-
-class UserTokenObtainSerializer(serializers.Serializer):
-    """Сериализатор получения JWT токена."""
-
-    username = serializers.CharField(required=True)
-    confirmation_code = serializers.UUIDField(required=True)
 
 
 class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
 
     username = serializers.RegexField(
-        regex=USERNAME_REGEX,
         required=True,
         max_length=150,
+        regex=USERNAME_REGEX,
         validators=(UsernameEmailValidators.validator_username,)
     )
     email = serializers.EmailField(required=True, max_length=254)
@@ -165,11 +106,12 @@ class EmailConfirmationSerializer(serializers.Serializer):
             ]})
         return valid_data
 
-    def generate_code(self, user_email):
-        """Проверяет email, генерирует код."""
+    def compare_email(self, user_email):
+        """Сверяет email, генерирует код."""
+
         email = self.validated_data.get('email')
         if user_email and user_email == email:
-            return uuid()
+            return True
         raise serializers.ValidationError({'email': [
             f'Запрошен невалидный email адрес "{email}".'
         ]})
@@ -179,13 +121,14 @@ class TokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
 
     username = serializers.RegexField(
+        required=True,
+        max_length=150,
         regex=USERNAME_REGEX,
-        required=True, max_length=150,
         validators=(UsernameEmailValidators.validator_username,)
     )
     confirmation_code = serializers.CharField(required=True)
 
-    def confirm_code(self, user_code):
+    def compare_code(self, user_code):
         """Проверка кода подтверждения."""
         return user_code and (
             str(user_code) == self.validated_data.get('confirmation_code')

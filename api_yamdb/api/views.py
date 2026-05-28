@@ -5,16 +5,14 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-
 from rest_framework import (
     filters,
     mixins,
     permissions,
     status,
-    views,
     viewsets,
 )
-from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
@@ -29,12 +27,12 @@ from .permissions import (
 from .serializers import (
     CategorySerializer,
     CommentSerializer,
+    EmailConfirmationSerializer,
     GenreSerializer,
     ReviewSerializer,
     TitleCreateSerializer,
     TitleSerializer,
     TokenObtainSerializer,
-    UserEmailConfirmationSerializer,
     UserSerializer,
 )
 
@@ -50,66 +48,71 @@ class CreateListDestroyViewSet(
     """Создание, получение списка и удаление объектов."""
 
 
-class UserEmailConfirmationView(views.APIView):
-    """Вьюшка для отправки кода подтверждения на email."""
-
-    serializer_class = UserEmailConfirmationSerializer
+class AuthenticationViewSet(viewsets.GenericViewSet):
+    """Аутентификация и регистрация пользователя."""
     permission_classes = (permissions.AllowAny,)
+    http_method_names = ('post',)
+    serializers_classes = {
+        'signup': EmailConfirmationSerializer,
+        'token': TokenObtainSerializer,
+    }
 
-    def post(self, request):
-        serializer = self.serializer_class(data=request.data)
+    def get_serializer_class(self):
+        return self.serializers_classes.get(self.action)
+
+    @action(methods=['post'], detail=False)
+    def signup(self, request):
+        """Запрос кода потверждения."""
+
+        serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
-
-        username = serializer.validated_data.get('username')
-        email = serializer.validated_data.get('email')
-
         user, _ = User.objects.get_or_create(
-            username=username,
-            defaults={'email': email},
+            username=serializer.validated_data.get('username'),
+            defaults={'email': serializer.validated_data.get('email')}
         )
+        if serializer.compare_email(user.email):
+            user.confirmation_code = uuid()
 
-        user.confirmation_code = uuid()
+        self._send_email_message(user)
         user.save()
+        return Response(serializer.validated_data)
 
-        send_mail(
-            subject='Код подтверждения от YamDb',
-            message=f'Ваш код подтверждения: {user.confirmation_code}',
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[email],
-            fail_silently=True,
-        )
+    @action(methods=['post'], detail=False)
+    def token(self, request):
+        """Запрос токена по коду подтверждения."""
 
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
-
-class TokenObtainConfirmationView(views.APIView):
-    """Вьюшка для получения токена по коду подтверждения."""
-
-    serializer_class = TokenObtainSerializer
-    permission_classes = (permissions.AllowAny,)
-
-    def post(self, request):
-        serializer = self.serializer_class(data=request.data)
+        serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
-
-        username = serializer.validated_data.get('username')
-        confirmation_code = serializer.validated_data.get(
-            'confirmation_code'
+        user = get_object_or_404(
+            User, username=serializer.validated_data.get('username')
         )
+        if serializer.compare_code(user.confirmation_code):
+            return Response({
+                'token': str(AccessToken.for_user(user))
+            })
 
-        user = get_object_or_404(User, username=username)
+        return Response({
+            'confirmation_code': [
+                f'"{serializer.validated_data.get('confirmation_code', '-')}" '
+                f'не пренадлежит пользователю "{user.full_name}".'
+            ]}, status=status.HTTP_400_BAD_REQUEST)
 
-        if str(user.confirmation_code) != str(confirmation_code):
-            return Response(
-                {'confirmation_code': 'Неверный код подтверждения'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+    def _send_email_message(self, user):
+        return send_mail(
+            subject='Код подтверждения от YamDb.',
+            from_email=None,
+            recipient_list=[user.email],
+            fail_silently=True,
+            message=f"""
+Здравствуйте, {user.full_name}!
 
-        token = AccessToken.for_user(user)
+Ваш код подтверждения для получения токена: {user.confirmation_code}
+Код действует, пока не будет обновлен повторно.
+Полученный по нему токен будет действовать: \
+{(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
 
-        return Response(
-            {'token': str(token)},
-            status=status.HTTP_200_OK,
+Если вы не запрашивали этот код, просто проигнорируйте письмо.
+            """,
         )
 
 
@@ -122,7 +125,6 @@ class UsersViewSet(viewsets.ModelViewSet):
     permission_classes = (IsAdministrator,)
     http_method_names = ('get', 'post', 'patch', 'delete')
     serializer_class = UserSerializer
-    pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
@@ -153,14 +155,18 @@ class UsersViewSet(viewsets.ModelViewSet):
 class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
 
-    queryset = Title.objects.annotate(rating=Avg('reviews__score'))
     serializer_class = TitleSerializer
-    pagination_class = LimitOffsetPagination
     permission_classes = (IsAdministratorOrReadOnly,)
     http_method_names = ('get', 'post', 'patch', 'delete')
 
     def get_queryset(self):
-        queryset = self.queryset
+        queryset = Title.objects.annotate(
+            rating=Avg('reviews__score')
+        ).prefetch_related(
+            'genre'
+        ).select_related(
+            'category'
+        )
 
         genre = self.request.query_params.get('genre')
         category = self.request.query_params.get('category')
@@ -179,7 +185,7 @@ class TitleViewSet(viewsets.ModelViewSet):
         if year:
             queryset = queryset.filter(year=year)
 
-        return queryset
+        return queryset.all()
 
     def get_serializer_class(self):
         if self.action in ('create', 'partial_update'):
@@ -192,7 +198,6 @@ class CategoryViewSet(CreateListDestroyViewSet):
 
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
-    pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=name', '=slug')
     lookup_field = 'slug'
@@ -204,7 +209,6 @@ class GenreViewSet(CreateListDestroyViewSet):
 
     queryset = Genre.objects.all()
     serializer_class = GenreSerializer
-    pagination_class = LimitOffsetPagination
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=name', '=slug')
     lookup_field = 'slug'
