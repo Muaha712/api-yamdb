@@ -79,7 +79,7 @@ class UserSerializer(serializers.ModelSerializer):
         }
 
     def update(self, instance, validated_data):
-        if getattr(instance, 'role', None) != UserRoles.ADMIN:
+        if getattr(instance, 'role', UserRoles.USER) != UserRoles.ADMIN:
             validated_data.pop('role', None)
         return super().update(instance, validated_data)
 
