@@ -5,36 +5,20 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from rest_framework import (
-    filters,
-    mixins,
-    permissions,
-    status,
-    viewsets,
-)
+from rest_framework import filters, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Comment, Genre, Review, Title
-
 from .constants import RESERVED_USERNAMES
-from .permissions import (
-    IsAdministrator,
-    IsAdministratorOrReadOnly,
-    IsSupervisorOrReadOnly,
-)
-from .serializers import (
-    CategorySerializer,
-    CommentSerializer,
-    EmailConfirmationSerializer,
-    GenreSerializer,
-    ReviewSerializer,
-    TitleCreateSerializer,
-    TitleSerializer,
-    TokenObtainSerializer,
-    UserSerializer,
-)
+from .permissions import (IsAdministrator, IsAdministratorOrReadOnly,
+                          IsSupervisorOrReadOnly)
+from .serializers import (CategorySerializer, CommentSerializer,
+                          EmailConfirmationSerializer, GenreSerializer,
+                          ReviewSerializer, TitleCreateSerializer,
+                          TitleSerializer, TokenObtainSerializer,
+                          UserSerializer)
 
 User = get_user_model()
 

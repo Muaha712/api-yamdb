@@ -6,7 +6,6 @@ from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Comment, Genre, Review, Title
 from users.constants import UserRoles
-
 from .constants import RESERVED_USERNAMES, USERNAME_REGEX
 
 User = get_user_model()

@@ -1,15 +1,8 @@
 from django.urls import include, path
 from rest_framework import routers
 
-from .views import (
-    AuthenticationViewSet,
-    CategoryViewSet,
-    CommentViewSet,
-    GenreViewSet,
-    ReviewViewSet,
-    TitleViewSet,
-    UsersViewSet,
-)
+from .views import (AuthenticationViewSet, CategoryViewSet, CommentViewSet,
+                    GenreViewSet, ReviewViewSet, TitleViewSet, UsersViewSet)
 
 api_v1_router = routers.DefaultRouter()
 api_v1_router.register('auth', AuthenticationViewSet, basename='auth')
