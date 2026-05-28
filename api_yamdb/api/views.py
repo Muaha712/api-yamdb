@@ -1,0 +1,250 @@
+from uuid import uuid4 as uuid
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.db.models import Avg
+from django.shortcuts import get_object_or_404
+from rest_framework import filters, mixins, permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import AccessToken
+
+from reviews.models import Category, Comment, Genre, Review, Title
+from .constants import RESERVED_USERNAMES
+from .permissions import (IsAdministrator, IsAdministratorOrReadOnly,
+                          IsSupervisorOrReadOnly)
+from .serializers import (CategorySerializer, CommentSerializer,
+                          EmailConfirmationSerializer, GenreSerializer,
+                          ReviewSerializer, TitleCreateSerializer,
+                          TitleSerializer, TokenObtainSerializer,
+                          UserSerializer)
+
+User = get_user_model()
+
+
+class CreateListDestroyViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Создание, получение списка и удаление объектов."""
+
+
+class AuthenticationViewSet(viewsets.GenericViewSet):
+    """Аутентификация и регистрация пользователя."""
+    permission_classes = (permissions.AllowAny,)
+    http_method_names = ('post',)
+    serializers_classes = {
+        'signup': EmailConfirmationSerializer,
+        'token': TokenObtainSerializer,
+    }
+
+    def get_serializer_class(self):
+        return self.serializers_classes.get(self.action)
+
+    @action(methods=['post'], detail=False)
+    def signup(self, request):
+        """Запрос кода потверждения."""
+
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user, _ = User.objects.get_or_create(
+            username=serializer.validated_data.get('username'),
+            defaults={'email': serializer.validated_data.get('email')}
+        )
+        if serializer.compare_email(user.email):
+            user.confirmation_code = uuid()
+
+        self._send_email_message(user)
+        user.save()
+        return Response(serializer.validated_data)
+
+    @action(methods=['post'], detail=False)
+    def token(self, request):
+        """Запрос токена по коду подтверждения."""
+
+        serializer = self.get_serializer(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        user = get_object_or_404(
+            User, username=serializer.validated_data.get('username')
+        )
+        if serializer.compare_code(user.confirmation_code):
+            return Response({
+                'token': str(AccessToken.for_user(user))
+            })
+
+        return Response({
+            'confirmation_code': [
+                f'"{serializer.validated_data.get('confirmation_code', '-')}" '
+                f'не пренадлежит пользователю "{user.full_name}".'
+            ]}, status=status.HTTP_400_BAD_REQUEST)
+
+    def _send_email_message(self, user):
+        return send_mail(
+            subject='Код подтверждения от YamDb.',
+            from_email=None,
+            recipient_list=[user.email],
+            fail_silently=True,
+            message=f"""
+Здравствуйте, {user.full_name}!
+
+Ваш код подтверждения для получения токена: {user.confirmation_code}
+Код действует, пока не будет обновлен повторно.
+Полученный по нему токен будет действовать: \
+{(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
+
+Если вы не запрашивали этот код, просто проигнорируйте письмо.
+            """,
+        )
+
+
+class UsersViewSet(viewsets.ModelViewSet):
+    """Вьюсет для модели User."""
+
+    lookup_field = 'username'
+    lookup_url_kwarg = 'name'
+    queryset = User.objects.all()
+    permission_classes = (IsAdministrator,)
+    http_method_names = ('get', 'post', 'patch', 'delete')
+    serializer_class = UserSerializer
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ('=username',)
+
+    def is_special_user(self):
+        return self.kwargs.get('name') in RESERVED_USERNAMES
+
+    def get_object(self):
+        if not self.is_special_user():
+            return super().get_object()
+
+        if not self.request.user.is_authenticated:
+            raise permissions.PermissionDenied()
+
+        return self.request.user
+
+    def get_permissions(self):
+        if self.is_special_user():
+            return [permissions.IsAuthenticated()]
+        return super().get_permissions()
+
+    def perform_destroy(self, instance):
+        if self.is_special_user():
+            raise self.http_method_not_allowed(self.request)
+
+        super().perform_destroy(instance)
+
+
+class TitleViewSet(viewsets.ModelViewSet):
+    """ViewSet для работы с произведениями."""
+
+    serializer_class = TitleSerializer
+    permission_classes = (IsAdministratorOrReadOnly,)
+    http_method_names = ('get', 'post', 'patch', 'delete')
+
+    def get_queryset(self):
+        queryset = Title.objects.annotate(
+            rating=Avg('reviews__score')
+        ).prefetch_related(
+            'genre'
+        ).select_related(
+            'category'
+        )
+
+        genre = self.request.query_params.get('genre')
+        category = self.request.query_params.get('category')
+        name = self.request.query_params.get('name')
+        year = self.request.query_params.get('year')
+
+        if genre:
+            queryset = queryset.filter(genre__slug=genre)
+
+        if category:
+            queryset = queryset.filter(category__slug=category)
+
+        if name:
+            queryset = queryset.filter(name__icontains=name)
+
+        if year:
+            queryset = queryset.filter(year=year)
+
+        return queryset.all()
+
+    def get_serializer_class(self):
+        if self.action in ('create', 'partial_update'):
+            return TitleCreateSerializer
+        return TitleSerializer
+
+
+class CategoryViewSet(CreateListDestroyViewSet):
+    """ViewSet для работы с категориями."""
+
+    queryset = Category.objects.all()
+    serializer_class = CategorySerializer
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ('=name', '=slug')
+    lookup_field = 'slug'
+    permission_classes = (IsAdministratorOrReadOnly,)
+
+
+class GenreViewSet(CreateListDestroyViewSet):
+    """ViewSet для работы с жанрами."""
+
+    queryset = Genre.objects.all()
+    serializer_class = GenreSerializer
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ('=name', '=slug')
+    lookup_field = 'slug'
+    permission_classes = (IsAdministratorOrReadOnly,)
+
+
+class ReviewViewSet(viewsets.ModelViewSet):
+    """ViewSet для отзывов."""
+
+    serializer_class = ReviewSerializer
+    permission_classes = (IsSupervisorOrReadOnly,)
+    http_method_names = ('get', 'post', 'patch', 'delete')
+
+    def get_title_object(self):
+        return get_object_or_404(
+            Title,
+            id=self.kwargs.get('title_id'),
+        )
+
+    def get_queryset(self):
+        return Review.objects.filter(
+            title=self.get_title_object()
+        ).all()
+
+    def perform_create(self, serializer):
+        serializer.save(
+            author=self.request.user,
+            title=self.get_title_object(),
+        )
+
+
+class CommentViewSet(viewsets.ModelViewSet):
+    """ViewSet для комментариев."""
+
+    serializer_class = CommentSerializer
+    permission_classes = (IsSupervisorOrReadOnly,)
+    http_method_names = ('get', 'post', 'patch', 'delete')
+
+    def get_review_object(self):
+        return get_object_or_404(
+            Review,
+            id=self.kwargs.get('review_id'),
+            title=self.kwargs.get('title_id'),
+        )
+
+    def get_queryset(self):
+        return Comment.objects.filter(
+            review=self.get_review_object()
+        ).all()
+
+    def perform_create(self, serializer):
+        serializer.save(
+            author=self.request.user,
+            review=self.get_review_object(),
+        )
