@@ -1,7 +1,5 @@
 from rest_framework import permissions
 
-from users.constants import UserRoles
-
 
 class IsAdministrator(permissions.BasePermission):
     """Проверяет, что пользователь является администратором."""
@@ -9,13 +7,8 @@ class IsAdministrator(permissions.BasePermission):
     def has_permission(self, request, view):
         return (
             request.user.is_authenticated
-            and (
-                request.user.is_superuser
-                or getattr(request.user, 'role', None) == UserRoles.ADMIN
-            )
+            and request.user.is_admin()
         )
-
-    # def is_admin() - Дима
 
 
 class IsAdministratorOrReadOnly(permissions.BasePermission):
@@ -26,10 +19,7 @@ class IsAdministratorOrReadOnly(permissions.BasePermission):
             request.method in permissions.SAFE_METHODS
             or (
                 request.user.is_authenticated
-                and (
-                    request.user.is_superuser
-                    or getattr(request.user, 'role', None) == UserRoles.ADMIN
-                )
+                and request.user.is_admin()
             )
         )
 
@@ -46,10 +36,7 @@ class IsSupervisorOrReadOnly(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         return (
             request.method in permissions.SAFE_METHODS
-            or request.user.is_superuser
-            or getattr(request.user, 'role', None) in (
-                UserRoles.ADMIN,
-                UserRoles.MODERATOR,
-            )
             or obj.author == request.user
+            or request.user.is_admin()
+            or request.user.is_moderator()
         )

@@ -1,13 +1,9 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db.models import Case, Count, Q, When
-from django.utils import timezone
 from rest_framework import serializers
-from rest_framework.validators import UniqueValidator
-
 
 from reviews.models import Category, Comment, Genre, Review, Title
-from users.constants import UserRoles
 from users.validators import ReservedUsernameValidator
 from .constants import MAX_LENGTH_USERNAME
 
@@ -34,7 +30,15 @@ class EmailConfirmationSerializer(serializers.Serializer):
 
     username = serializers.CharField(
         required=True,
-        validators=(UnicodeUsernameValidator, ReservedUsernameValidator)
+        max_length=MAX_LENGTH_USERNAME,
+        validators=(
+            UnicodeUsernameValidator(),
+            ReservedUsernameValidator(),
+        ),
+    )
+    email = serializers.EmailField(
+        required=True,
+        max_length=254,
     )
 
     def validate(self, attrs):
@@ -45,6 +49,7 @@ class EmailConfirmationSerializer(serializers.Serializer):
         username_by_username = User.objects.filter(
             username=valid_data.get('username')
         ).first()
+
         if username_by_email != username_by_username:
             error_msg = {}
             if username_by_email is not None:
@@ -56,15 +61,16 @@ class EmailConfirmationSerializer(serializers.Serializer):
         return valid_data
 
 
-#Дима
 class TokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
 
-    username = serializers.RegexField(
+    username = serializers.CharField(
         required=True,
-        max_length=150,
-        regex=USERNAME_REGEX,
-        validators=(UsernameEmailValidators.validator_username,)
+        max_length=MAX_LENGTH_USERNAME,
+        validators=(
+            UnicodeUsernameValidator(),
+            ReservedUsernameValidator(),
+        ),
     )
     confirmation_code = serializers.CharField(required=True)
 

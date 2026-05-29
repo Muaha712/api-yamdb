@@ -45,3 +45,12 @@ class User(AbstractUser):
         if self.first_name or self.last_name:
             return f"{self.first_name} {self.last_name}".strip()
         return self.username
+   
+    def is_admin(self):
+        return (
+            self.is_superuser
+            or self.role == UserRoles.ADMIN
+        )
+
+    def is_moderator(self):
+        return self.role == UserRoles.MODERATOR
