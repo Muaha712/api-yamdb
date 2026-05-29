@@ -109,10 +109,18 @@ class UsersViewSet(viewsets.ModelViewSet):  # Дима
         detail=False
     )
     def me(self, request, *args, **kwargs):
-        if request.method == 'patch':
-            return self.partial_update(request)
+        user = request.user
+        if request.method != 'patch':
+            return Response(self.get_serializer(user).data)
 
-        return self.retrieve(request)
+        serializer = self.get_serializer(
+            user,
+            data=request.data,
+            partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
 
 class TitleViewSet(viewsets.ModelViewSet):  # Мухаммед
