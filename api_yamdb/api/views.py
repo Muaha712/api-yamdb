@@ -13,6 +13,7 @@ from reviews.models import Category, Genre, Review, Title
 from .permissions import (IsAdministrator, IsAdministratorOrReadOnly,
                           IsSupervisorOrReadOnly)
 from .viewsets import CreateListDestroyViewSet
+from .constants import CONFIRMATION_CODE_MESSAGE
 from .serializers import (CategorySerializer, CommentSerializer,
                           EmailConfirmationSerializer, GenreSerializer,
                           ReviewSerializer, TitleCreateSerializer,
@@ -78,20 +79,15 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             from_email=None,
             recipient_list=[user.email],
             fail_silently=True,
-            message=f"""
-Здравствуйте, {user.full_name}!
-
-Ваш код подтверждения для получения токена: {code}
-Код действует, пока не будет обновлен повторно.
-Полученный по нему токен будет действовать: \
-{(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
-
-Если вы не запрашивали этот код, просто проигнорируйте письмо.
-            """,
-        )  # Дима
+            message=CONFIRMATION_CODE_MESSAGE.format(
+                full_name=user.full_name,
+                code=code,
+                lifetime_days=settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days,
+            )
+        )
 
 
-class UsersViewSet(viewsets.ModelViewSet):  # Дима
+class UsersViewSet(viewsets.ModelViewSet):
     """Вьюсет для модели User."""
 
     lookup_field = 'username'
