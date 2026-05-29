@@ -1,15 +1,12 @@
-class UserRoles: # textchoice Дима
+from django.db import models
+
+
+class UserRoles(models.TextChoices):
     """Пользовательские роли."""
 
-    ADMIN = 'admin'
-    MODERATOR = 'moderator'
-    USER = 'user'
-
-    CHOICES = (
-        (USER, 'Пользователь'),
-        (MODERATOR, 'Модератор'),
-        (ADMIN, 'Администратор'),
-    )
+    ADMIN = 'admin', 'Администратор'
+    MODERATOR = 'moderator', 'Модератор'
+    USER = 'user', 'Пользователь'
 
 
 ROLE_MAX_LENGTH = 96

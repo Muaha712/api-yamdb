@@ -17,7 +17,7 @@ class User(AbstractUser):
     role = models.CharField(
         'Роль',
         max_length=ROLE_MAX_LENGTH,
-        choices=UserRoles.CHOICES,
+        choices=UserRoles.choices,
         default=UserRoles.USER,
         help_text='Роль пользователя.'
     )
