@@ -5,7 +5,8 @@ from rest_framework import serializers
 
 from reviews.models import Category, Comment, Genre, Review, Title
 from users.validators import ReservedUsernameValidator
-from .constants import MAX_LENGTH_USERNAME
+
+MAX_LENGTH_USERNAME = 150
 
 User = get_user_model()
 
@@ -42,23 +43,23 @@ class EmailConfirmationSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        valid_data = super().validate(attrs)
-        username_by_email = User.objects.filter(
-            email=valid_data.get('email')
-        ).first()
-        username_by_username = User.objects.filter(
-            username=valid_data.get('username')
-        ).first()
+        username = attrs.get('username')
+        email = attrs.get('email')
 
-        if username_by_email != username_by_username:
-            error_msg = {}
-            if username_by_email is not None:
-                error_msg['email'] = 'Извините, запрошенный email занят.'
-            if username_by_username is not None:
-                error_msg['username'] = 'Извините, имя пользователя занято.'
-            raise serializers.ValidationError(error_msg)
+        user_by_username = User.objects.filter(username=username).first()
+        user_by_email = User.objects.filter(email=email).first()
 
-        return valid_data
+        if user_by_username and user_by_username.email != email:
+            raise serializers.ValidationError(
+                {'username': 'Имя пользователя уже занято.'}
+            )
+
+        if user_by_email and user_by_email.username != username:
+            raise serializers.ValidationError(
+                {'email': 'Email уже используется.'}
+            )
+
+        return attrs
 
 
 class TokenObtainSerializer(serializers.Serializer):
