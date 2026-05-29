@@ -1,10 +1,14 @@
-from datetime import datetime
-
 from django.contrib.auth import get_user_model
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-from .constants import MODEL_STRING_REPRESENTATION_LENGTH
+from .constants import (
+    MINIMAL_RATING,
+    MAXIMAL_RATING,
+    MODEL_STRING_REPRESENTATION_LENGTH,
+    NAME_MAX_LENGTH,
+)
+from .validators import validate_year
 
 User = get_user_model()
 
@@ -12,12 +16,17 @@ User = get_user_model()
 class Category(models.Model):
     """Категория произведения."""
 
-    name = models.CharField('Название', max_length=256)
+    name = models.CharField('Название', max_length=NAME_MAX_LENGTH)
     slug = models.SlugField(
         'Слаг',
         max_length=50,
         unique=True,
     )
+
+    class Meta:
+        verbose_name = 'Категория'
+        verbose_name_plural = 'Категории'
+        oredering = ('name',)
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
@@ -26,10 +35,9 @@ class Category(models.Model):
 class Genre(models.Model):
     """Жанр произведения."""
 
-    name = models.CharField('Название', max_length=256)
+    name = models.CharField('Название', max_length=NAME_MAX_LENGTH)
     slug = models.SlugField(
         'Слаг',
-        max_length=50,
         unique=True,
     )
 
@@ -40,14 +48,11 @@ class Genre(models.Model):
 class Title(models.Model):
     """Произведение."""
 
-    name = models.CharField('Название', max_length=256)
+    name = models.CharField('Название', max_length=NAME_MAX_LENGTH)
 
-    year = models.PositiveSmallIntegerField(
+    year = models.SmallIntegerField(
         'Год выпуска',
-        validators=[
-            MinValueValidator(1900),
-            MaxValueValidator(datetime.now().year),
-        ]
+        validators=(validate_year,)
     )
 
     category = models.ForeignKey(
@@ -92,8 +97,8 @@ class Review(models.Model):
     score = models.PositiveSmallIntegerField(
         'Оценка',
         validators=[
-            MinValueValidator(1),
-            MaxValueValidator(10),
+            MinValueValidator(MINIMAL_RATING),
+            MaxValueValidator(MAXIMAL_RATING),
         ],
     )
 

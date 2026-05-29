@@ -149,4 +149,3 @@ dmypy.json
 media/
 
 # папка с командами:
-api_yamdb/reviews/management

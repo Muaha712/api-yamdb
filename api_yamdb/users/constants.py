@@ -1,4 +1,4 @@
-class UserRoles:
+class UserRoles: # textchoice Дима
     """Пользовательские роли."""
 
     ADMIN = 'admin'
