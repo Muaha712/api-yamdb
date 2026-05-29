@@ -8,8 +8,8 @@ from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Comment, Genre, Review, Title
 from users.constants import UserRoles
+from users.validators import ReservedUsernameValidator
 from .constants import MAX_LENGTH_USERNAME
-from .validators import ReservedUsernameValidator
 
 User = get_user_model()
 
