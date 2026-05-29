@@ -13,6 +13,33 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
 
+    username = serializers.CharField(
+        required=True,
+        max_length=MAX_LENGTH_USERNAME,
+        validators=(
+            UnicodeUsernameValidator(),
+            ReservedUsernameValidator(),
+        ),
+    )
+    email = serializers.EmailField(
+        required=True,
+        max_length=MAX_LENGTH_EMAIL,
+    )
+
+    def validate_username(self, value):
+        if User.objects.filter(username=value).exists():
+            raise serializers.ValidationError(
+                'Username уже используется.'
+            )
+        return value
+
+    def validate_email(self, value):
+        if User.objects.filter(email=value).exists():
+            raise serializers.ValidationError(
+                'Email уже используется.'
+            )
+        return value
+
     class Meta:
         model = User
         fields = (
@@ -23,6 +50,10 @@ class UserSerializer(serializers.ModelSerializer):
             'bio',
             'role',
         )
+
+    def update(self, instance, validated_data):
+        validated_data.pop('role', None)
+        return super().update(instance, validated_data)
 
 
 class EmailConfirmationSerializer(serializers.Serializer):
