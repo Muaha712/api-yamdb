@@ -113,9 +113,11 @@ class UsersViewSet(viewsets.ModelViewSet):  # Дима
         if request.method.lower() != 'patch':
             return Response(self.get_serializer(user).data)
 
+        data = request.data.copy()
+        data.pop('role', None)
         serializer = self.get_serializer(
             user,
-            data=request.data,
+            data=data,
             partial=True
         )
         serializer.is_valid(raise_exception=True)
