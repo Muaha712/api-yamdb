@@ -84,7 +84,8 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             message=CONFIRMATION_CODE_MESSAGE.format(
                 full_name=user.full_name,
                 code=code,
-                lifetime_days=settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days,
+                lifetime_days=settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']
+                .days,
             )
         )
 
