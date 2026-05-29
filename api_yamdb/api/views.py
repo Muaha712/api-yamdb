@@ -1,7 +1,6 @@
-from uuid import uuid4 as uuid
-
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
@@ -45,11 +44,10 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             username=serializer.validated_data.get('username'),
             defaults={'email': serializer.validated_data.get('email')}
         )
-        if serializer.compare_email(user.email):
-            user.confirmation_code = uuid()  # Иван
-
-        self._send_email_message(user)
-        user.save()
+        self._send_email_message(
+            user,
+            default_token_generator.make_token(user)
+        )
         return Response(serializer.data)
 
     @action(methods=['post'], detail=False)
@@ -59,18 +57,22 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
         user = get_object_or_404(
-            User, username=serializer.validated_data.get('username')
+            User,
+            username=serializer.validated_data.get('username')
         )
-        if serializer.compare_code(user.confirmation_code):  # Иван
+        if not default_token_generator.check_token(
+            user,
+            serializer.validated_data.get('confirmation_code')
+        ):
             return Response({
-                'token': str(AccessToken.for_user(user))
-            })
+                'confirmation_code': ['Невалидный код']},
+                status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
-            'confirmation_code': ['невалидный код']},
-            status=status.HTTP_400_BAD_REQUEST)
+            'token': str(AccessToken.for_user(user))
+        })
 
-    def _send_email_message(self, user):
+    def _send_email_message(self, user, code):
         return send_mail(
             subject='Код подтверждения от YamDb.',
             from_email=None,
@@ -79,7 +81,7 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             message=f"""
 Здравствуйте, {user.full_name}!
 
-Ваш код подтверждения для получения токена: {user.confirmation_code}
+Ваш код подтверждения для получения токена: {code}
 Код действует, пока не будет обновлен повторно.
 Полученный по нему токен будет действовать: \
 {(settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days)} дней.
@@ -100,6 +102,17 @@ class UsersViewSet(viewsets.ModelViewSet):  # Дима
     serializer_class = UserSerializer
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
+
+    @action(
+        methods=['get', 'patch'],
+        permission_classes=[permissions.IsAuthenticated],
+        detail=False
+    )
+    def me(self, request, *args, **kwargs):
+        if request.method == 'patch':
+            return self.partial_update(request)
+
+        return self.retrieve(request)
 
 
 class TitleViewSet(viewsets.ModelViewSet):  # Мухаммед

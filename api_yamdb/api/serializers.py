@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db.models import Case, Count, Q, When
 from django.utils import timezone
 from rest_framework import serializers
@@ -7,15 +8,14 @@ from rest_framework.validators import UniqueValidator
 
 from reviews.models import Category, Comment, Genre, Review, Title
 from users.constants import UserRoles
-from .constants import USERNAME_REGEX, MAX_LENGTH_USERNAME
+from .constants import MAX_LENGTH_USERNAME
+from .validators import ReservedUsernameValidator
 
 User = get_user_model()
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
-
-    role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
         model = User
@@ -29,27 +29,30 @@ class UserSerializer(serializers.ModelSerializer):
         )
 
 
-#Иван
 class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
 
-    username = serializers.RegexField(
+    username = serializers.CharField(
         required=True,
-        max_length=MAX_LENGTH_USERNAME,
-        regex=USERNAME_REGEX,
-        validators=(UsernameEmailValidators.validator_username,)
+        validators=(UnicodeUsernameValidator, ReservedUsernameValidator)
     )
-    email = serializers.EmailField(required=True, max_length=254)
 
     def validate(self, attrs):
         valid_data = super().validate(attrs)
-        username = valid_data.get('username')
-        email = valid_data.get('email')
-        if UsernameEmailValidators.exist_username_or_email(username, email):
-            raise serializers.ValidationError({'error': [
-                f'Пользователь "{username}" или Email "{email}" '
-                'уже зарегистрирован.'
-            ]})
+        username_by_email = User.objects.filter(
+            email=valid_data.get('email')
+        ).first()
+        username_by_username = User.objects.filter(
+            username=valid_data.get('username')
+        ).first()
+        if username_by_email != username_by_username:
+            error_msg = {}
+            if username_by_email is not None:
+                error_msg['email'] = 'Извините, запрошенный email занят.'
+            if username_by_username is not None:
+                error_msg['username'] = 'Извините, имя пользователя занято.'
+            raise serializers.ValidationError(error_msg)
+
         return valid_data
 
 
