@@ -5,15 +5,15 @@ from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.db.models import Avg
 from django.shortcuts import get_object_or_404
-from rest_framework import filters, mixins, permissions, status, viewsets
+from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
-from reviews.models import Category, Comment, Genre, Review, Title
-from .constants import RESERVED_USERNAMES
+from reviews.models import Category, Genre, Review, Title
 from .permissions import (IsAdministrator, IsAdministratorOrReadOnly,
                           IsSupervisorOrReadOnly)
+from .viewsets import CreateListDestroyViewSet
 from .serializers import (CategorySerializer, CommentSerializer,
                           EmailConfirmationSerializer, GenreSerializer,
                           ReviewSerializer, TitleCreateSerializer,
@@ -21,15 +21,6 @@ from .serializers import (CategorySerializer, CommentSerializer,
                           UserSerializer)
 
 User = get_user_model()
-
-
-class CreateListDestroyViewSet(
-    mixins.CreateModelMixin,
-    mixins.ListModelMixin,
-    mixins.DestroyModelMixin,
-    viewsets.GenericViewSet,
-):
-    """Создание, получение списка и удаление объектов."""
 
 
 class AuthenticationViewSet(viewsets.GenericViewSet):
@@ -55,11 +46,11 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
             defaults={'email': serializer.validated_data.get('email')}
         )
         if serializer.compare_email(user.email):
-            user.confirmation_code = uuid()
+            user.confirmation_code = uuid()  # Иван
 
         self._send_email_message(user)
         user.save()
-        return Response(serializer.validated_data)
+        return Response(serializer.data)
 
     @action(methods=['post'], detail=False)
     def token(self, request):
@@ -70,16 +61,14 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
         user = get_object_or_404(
             User, username=serializer.validated_data.get('username')
         )
-        if serializer.compare_code(user.confirmation_code):
+        if serializer.compare_code(user.confirmation_code):  # Иван
             return Response({
                 'token': str(AccessToken.for_user(user))
             })
 
         return Response({
-            'confirmation_code': [
-                f'"{serializer.validated_data.get('confirmation_code', '-')}" '
-                f'не пренадлежит пользователю "{user.full_name}".'
-            ]}, status=status.HTTP_400_BAD_REQUEST)
+            'confirmation_code': ['невалидный код']},
+            status=status.HTTP_400_BAD_REQUEST)
 
     def _send_email_message(self, user):
         return send_mail(
@@ -97,10 +86,10 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
 
 Если вы не запрашивали этот код, просто проигнорируйте письмо.
             """,
-        )
+        )  # Дима
 
 
-class UsersViewSet(viewsets.ModelViewSet):
+class UsersViewSet(viewsets.ModelViewSet):  # Дима
     """Вьюсет для модели User."""
 
     lookup_field = 'username'
@@ -112,33 +101,11 @@ class UsersViewSet(viewsets.ModelViewSet):
     filter_backends = (filters.SearchFilter,)
     search_fields = ('=username',)
 
-    def is_special_user(self):
-        return self.kwargs.get('name') in RESERVED_USERNAMES
 
-    def get_object(self):
-        if not self.is_special_user():
-            return super().get_object()
-
-        if not self.request.user.is_authenticated:
-            raise permissions.PermissionDenied()
-
-        return self.request.user
-
-    def get_permissions(self):
-        if self.is_special_user():
-            return [permissions.IsAuthenticated()]
-        return super().get_permissions()
-
-    def perform_destroy(self, instance):
-        if self.is_special_user():
-            raise self.http_method_not_allowed(self.request)
-
-        super().perform_destroy(instance)
-
-
-class TitleViewSet(viewsets.ModelViewSet):
+class TitleViewSet(viewsets.ModelViewSet):  # Мухаммед
     """ViewSet для работы с произведениями."""
 
+    queryset = Title.objects.all()
     serializer_class = TitleSerializer
     permission_classes = (IsAdministratorOrReadOnly,)
     http_method_names = ('get', 'post', 'patch', 'delete')
@@ -213,9 +180,7 @@ class ReviewViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        return Review.objects.filter(
-            title=self.get_title_object()
-        ).all()
+        return self.get_title_object().reviews.all()
 
     def perform_create(self, serializer):
         serializer.save(
@@ -239,9 +204,7 @@ class CommentViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        return Comment.objects.filter(
-            review=self.get_review_object()
-        ).all()
+        return self.get_review_object().comments.all()
 
     def perform_create(self, serializer):
         serializer.save(

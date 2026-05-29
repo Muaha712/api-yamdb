@@ -1,3 +1,3 @@
 # Список зарезервированных имен пользователей без возможности аутентификации.
-RESERVED_USERNAMES = ('me',)
 USERNAME_REGEX = r'^[\w.@+-]+\Z'
+MAX_LENGTH_USERNAME = 150

@@ -4,62 +4,17 @@ from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.validators import UniqueValidator
 
+
 from reviews.models import Category, Comment, Genre, Review, Title
 from users.constants import UserRoles
-from .constants import RESERVED_USERNAMES, USERNAME_REGEX
+from .constants import USERNAME_REGEX, MAX_LENGTH_USERNAME
 
 User = get_user_model()
-
-
-class UsernameEmailValidators:
-    """Валидаторы для имени пользователя и его email."""
-
-    @staticmethod
-    def validator_username(value):
-        """Валидатор на имя пользователя."""
-
-        if value in RESERVED_USERNAMES:
-            raise serializers.ValidationError(
-                f'Зарезервированного пользователь "{value}" '
-                'нельзя использовать.'
-            )
-        return value
-
-    @staticmethod
-    def exist_username_or_email(username, email):
-        """Проверяет в БД есть ли там запрошенные username или email."""
-
-        result = User.objects.filter(
-            Q(username=username) | Q(email=email)
-        ).aggregate(
-            username_exist=Count(Case(When(username=username, then=1))),
-            email_exist=Count(Case(When(email=email, then=1))),
-            both_exist=Count(
-                Case(When(username=username, email=email, then=1))
-            )
-        )
-        return not result['both_exist'] and (
-            result['email_exist'] or result['username_exist']
-        )
 
 
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
 
-    username = serializers.RegexField(
-        regex=USERNAME_REGEX,
-        required=True,
-        max_length=150,
-        validators=(
-            UsernameEmailValidators.validator_username,
-            UniqueValidator(queryset=User.objects.all()),
-        )
-    )
-    email = serializers.EmailField(
-        required=True,
-        max_length=254,
-        validators=(UniqueValidator(queryset=User.objects.all()),)
-    )
     role = serializers.ChoiceField(required=False, choices=UserRoles.CHOICES)
 
     class Meta:
@@ -72,23 +27,15 @@ class UserSerializer(serializers.ModelSerializer):
             'bio',
             'role',
         )
-        extra_kwargs = {
-            'first_name': {'max_length': 150},
-            'last_name': {'max_length': 150},
-        }
-
-    def update(self, instance, validated_data):
-        if getattr(instance, 'role', UserRoles.USER) != UserRoles.ADMIN:
-            validated_data.pop('role', None)
-        return super().update(instance, validated_data)
 
 
+#Иван
 class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
 
     username = serializers.RegexField(
         required=True,
-        max_length=150,
+        max_length=MAX_LENGTH_USERNAME,
         regex=USERNAME_REGEX,
         validators=(UsernameEmailValidators.validator_username,)
     )
@@ -105,17 +52,8 @@ class EmailConfirmationSerializer(serializers.Serializer):
             ]})
         return valid_data
 
-    def compare_email(self, user_email):
-        """Сверяет email, генерирует код."""
 
-        email = self.validated_data.get('email')
-        if user_email and user_email == email:
-            return True
-        raise serializers.ValidationError({'email': [
-            f'Запрошен невалидный email адрес "{email}".'
-        ]})
-
-
+#Дима
 class TokenObtainSerializer(serializers.Serializer):
     """Сериалайзер выдачи токена по коду подтверждения."""
 
@@ -126,12 +64,6 @@ class TokenObtainSerializer(serializers.Serializer):
         validators=(UsernameEmailValidators.validator_username,)
     )
     confirmation_code = serializers.CharField(required=True)
-
-    def compare_code(self, user_code):
-        """Проверка кода подтверждения."""
-        return user_code and (
-            str(user_code) == self.validated_data.get('confirmation_code')
-        )
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -150,10 +82,11 @@ class GenreSerializer(serializers.ModelSerializer):
         fields = ('name', 'slug')
 
 
+# Мухаммед
 class TitleSerializer(serializers.ModelSerializer):
     """Сериализатор для чтения произведений."""
 
-    rating = serializers.IntegerField(read_only=True)
+    rating = serializers.IntegerField(read_only=True, default=None)
     genre = GenreSerializer(many=True, read_only=True)
     category = CategorySerializer(read_only=True)
 
@@ -193,13 +126,6 @@ class TitleCreateSerializer(serializers.ModelSerializer):
             'genre',
             'category',
         )
-
-    def validate_year(self, value):
-        if value > timezone.now().year:
-            raise serializers.ValidationError(
-                'Год не может быть больше текущего.'
-            )
-        return value
 
 
 class ReviewSerializer(serializers.ModelSerializer):

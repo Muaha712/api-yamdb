@@ -15,6 +15,8 @@ class IsAdministrator(permissions.BasePermission):
             )
         )
 
+    # def is_admin() - Дима
+
 
 class IsAdministratorOrReadOnly(permissions.BasePermission):
     """Чтение всем, изменение только администратору."""
@@ -44,10 +46,10 @@ class IsSupervisorOrReadOnly(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         return (
             request.method in permissions.SAFE_METHODS
-            or obj.author == request.user
             or request.user.is_superuser
             or getattr(request.user, 'role', None) in (
                 UserRoles.ADMIN,
                 UserRoles.MODERATOR,
             )
+            or obj.author == request.user
         )
