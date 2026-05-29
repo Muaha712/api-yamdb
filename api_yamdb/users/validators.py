@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.conf import settings
 from django.utils.deconstruct import deconstructible
 
 
@@ -7,7 +8,7 @@ class ReservedUsernameValidator:
     """Валидатор на запрет зарезервированных имен пользователей."""
 
     def __call__(self, value):
-        if value == 'me':
+        if value in settings.RESERVED_USERNAMES:
             raise ValidationError(
                 'Данное имя нельзя зарегистрировать.'
             )
