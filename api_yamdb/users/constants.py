@@ -10,3 +10,8 @@ class UserRoles: # textchoice Дима
         (MODERATOR, 'Модератор'),
         (ADMIN, 'Администратор'),
     )
+
+
+ROLE_MAX_LENGTH = 96
+USERNAME_MAX_LENGTH = 150
+EMAIL_MAX_LENGTH = 254

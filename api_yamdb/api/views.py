@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
 from django.db.models import Avg
+from django_filters.rest_framework import DjangoFilterBackend
 from django.shortcuts import get_object_or_404
 from rest_framework import filters, permissions, status, viewsets
 from rest_framework.decorators import action
@@ -10,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework_simplejwt.tokens import AccessToken
 
 from reviews.models import Category, Genre, Review, Title
+from .filters import TitleFilter
 from .permissions import (IsAdministrator, IsAdministratorOrReadOnly,
                           IsSupervisorOrReadOnly)
 from .viewsets import CreateListDestroyViewSet
@@ -125,41 +127,21 @@ class UsersViewSet(viewsets.ModelViewSet):  # Дима
         return Response(serializer.data)
 
 
-class TitleViewSet(viewsets.ModelViewSet):  # Мухаммед
+class TitleViewSet(viewsets.ModelViewSet):
     """ViewSet для работы с произведениями."""
 
-    queryset = Title.objects.all()
+    queryset = Title.objects.annotate(
+        rating=Avg('reviews__score')
+    ).prefetch_related(
+        'genre'
+    ).select_related(
+        'category'
+    )
     serializer_class = TitleSerializer
     permission_classes = (IsAdministratorOrReadOnly,)
     http_method_names = ('get', 'post', 'patch', 'delete')
-
-    def get_queryset(self):
-        queryset = Title.objects.annotate(
-            rating=Avg('reviews__score')
-        ).prefetch_related(
-            'genre'
-        ).select_related(
-            'category'
-        )
-
-        genre = self.request.query_params.get('genre')
-        category = self.request.query_params.get('category')
-        name = self.request.query_params.get('name')
-        year = self.request.query_params.get('year')
-
-        if genre:
-            queryset = queryset.filter(genre__slug=genre)
-
-        if category:
-            queryset = queryset.filter(category__slug=category)
-
-        if name:
-            queryset = queryset.filter(name__icontains=name)
-
-        if year:
-            queryset = queryset.filter(year=year)
-
-        return queryset.all()
+    filter_backends = (DjangoFilterBackend,)
+    filterset_class = TitleFilter
 
     def get_serializer_class(self):
         if self.action in ('create', 'partial_update'):

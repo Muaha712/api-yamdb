@@ -91,7 +91,6 @@ class GenreSerializer(serializers.ModelSerializer):
         fields = ('name', 'slug')
 
 
-# Мухаммед
 class TitleSerializer(serializers.ModelSerializer):
     """Сериализатор для чтения произведений."""
 
@@ -119,10 +118,16 @@ class TitleCreateSerializer(serializers.ModelSerializer):
         queryset=Genre.objects.all(),
         slug_field='slug',
         many=True,
+        allow_empty=True,
     )
     category = serializers.SlugRelatedField(
         queryset=Category.objects.all(),
         slug_field='slug',
+    )
+
+    rating = serializers.IntegerField(
+        read_only=True,
+        default=None
     )
 
     class Meta:
@@ -131,10 +136,15 @@ class TitleCreateSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'year',
+            'rating',
             'description',
             'genre',
             'category',
         )
+
+    def to_representation(self, instance):
+        """Возвращает данные в виде словаря."""
+        return TitleSerializer(instance, context=self.context).data
 
 
 class ReviewSerializer(serializers.ModelSerializer):

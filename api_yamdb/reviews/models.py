@@ -26,7 +26,7 @@ class Category(models.Model):
     class Meta:
         verbose_name = 'Категория'
         verbose_name_plural = 'Категории'
-        oredering = ('name',)
+        ordering = ('name',)
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
@@ -40,6 +40,11 @@ class Genre(models.Model):
         'Слаг',
         unique=True,
     )
+
+    class Meta:
+        verbose_name = 'Жанр'
+        verbose_name_plural = 'Жанры'
+        ordering = ('name',)
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]
@@ -72,6 +77,11 @@ class Title(models.Model):
         Genre,
         verbose_name='Жанр',
     )
+
+    class Meta:
+        verbose_name = 'Произведение'
+        verbose_name_plural = 'Произведения'
+        ordering = ('name',)
 
     def __str__(self):
         return self.name[:MODEL_STRING_REPRESENTATION_LENGTH]

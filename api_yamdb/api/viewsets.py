@@ -8,3 +8,4 @@ class CreateListDestroyViewSet(
     viewsets.GenericViewSet,
 ):
     """Создание, получение списка и удаление объектов."""
+    pass
