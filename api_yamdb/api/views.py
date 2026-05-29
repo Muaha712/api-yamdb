@@ -110,7 +110,7 @@ class UsersViewSet(viewsets.ModelViewSet):  # Дима
     )
     def me(self, request, *args, **kwargs):
         user = request.user
-        if request.method != 'patch':
+        if request.method.lower() != 'patch':
             return Response(self.get_serializer(user).data)
 
         serializer = self.get_serializer(
