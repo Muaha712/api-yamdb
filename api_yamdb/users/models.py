@@ -20,7 +20,7 @@ class User(AbstractUser):
         'Пользователь',
         max_length=MAX_LENGTH_USERNAME,
         unique=True,
-        validators=[ReservedUsernameValidator(), UnicodeUsernameValidator()],
+        validators=(ReservedUsernameValidator(), UnicodeUsernameValidator()),
     )
     email = models.EmailField(
         'Почта',

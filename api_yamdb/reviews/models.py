@@ -19,7 +19,6 @@ class Category(models.Model):
     name = models.CharField('Название', max_length=NAME_MAX_LENGTH)
     slug = models.SlugField(
         'Слаг',
-        max_length=50,
         unique=True,
     )
 
