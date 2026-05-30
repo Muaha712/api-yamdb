@@ -3,9 +3,8 @@ from django.contrib.auth.validators import UnicodeUsernameValidator
 from rest_framework import serializers
 
 from reviews.models import Category, Comment, Genre, Review, Title
+from users.constants import MAX_LENGTH_EMAIL, MAX_LENGTH_USERNAME
 from users.validators import ReservedUsernameValidator
-
-from .constants import MAX_LENGTH_EMAIL, MAX_LENGTH_USERNAME
 
 User = get_user_model()
 
@@ -51,10 +50,6 @@ class UserSerializer(serializers.ModelSerializer):
             'role',
         )
 
-    def update(self, instance, validated_data):
-        validated_data.pop('role', None)
-        return super().update(instance, validated_data)
-
 
 class EmailConfirmationSerializer(serializers.Serializer):
     """Сериалайзер запроса получения кода подтверждения через email."""
@@ -81,12 +76,12 @@ class EmailConfirmationSerializer(serializers.Serializer):
 
         if user_by_username and user_by_username.email != email:
             raise serializers.ValidationError(
-                {'username': 'Имя пользователя уже занято.'}
+                {'username': ['Имя пользователя уже занято.']}
             )
 
         if user_by_email and user_by_email.username != username:
             raise serializers.ValidationError(
-                {'email': 'Email уже используется.'}
+                {'email': ['Email уже используется.']}
             )
 
         return attrs

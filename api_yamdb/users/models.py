@@ -2,21 +2,34 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 
-from .constants import (
-    UserRoles,
-    ROLE_MAX_LENGTH,
-    USERNAME_MAX_LENGTH,
-    EMAIL_MAX_LENGTH
-)
+from .constants import MAX_LENGTH_EMAIL, MAX_LENGTH_ROLE, MAX_LENGTH_USERNAME
 from .validators import ReservedUsernameValidator
 
 
 class User(AbstractUser):
     """Расширение для модели пользователя."""
 
+    class UserRoles(models.TextChoices):
+        """Пользовательские роли."""
+
+        USER = 'user', 'Пользователь'
+        MODERATOR = 'moderator', 'Модератор'
+        ADMIN = 'admin', 'Администратор'
+
+    username = models.CharField(
+        'Пользователь',
+        max_length=MAX_LENGTH_USERNAME,
+        unique=True,
+        validators=[ReservedUsernameValidator(), UnicodeUsernameValidator()],
+    )
+    email = models.EmailField(
+        'Почта',
+        max_length=MAX_LENGTH_EMAIL,
+        unique=True,
+    )
     role = models.CharField(
         'Роль',
-        max_length=ROLE_MAX_LENGTH,
+        max_length=MAX_LENGTH_ROLE,
         choices=UserRoles.choices,
         default=UserRoles.USER,
         help_text='Роль пользователя.'
@@ -24,37 +37,22 @@ class User(AbstractUser):
     bio = models.TextField(
         'Биография',
         blank=True,
+        help_text='Биография пользователя.',
     )
-    username = models.CharField(
-        'Имя пользователя',
-        unique=True,
-        max_length=USERNAME_MAX_LENGTH,
-        validators=(
-            UnicodeUsernameValidator(),
-            ReservedUsernameValidator(),
-        ),
-        blank=False,
-        null=False
-    )
-    email = models.EmailField(
-        'Почта пользователя',
-        unique=True,
-        max_length=EMAIL_MAX_LENGTH,
-        blank=False,
-        null=False
-    )
+
+    @property
+    def is_admin(self):
+        return (
+            self.is_superuser
+            or self.role == self.UserRoles.ADMIN
+        )
+
+    @property
+    def is_moderator(self):
+        return self.role == self.UserRoles.MODERATOR
 
     @property
     def full_name(self):
         if self.first_name or self.last_name:
             return f"{self.first_name} {self.last_name}".strip()
         return self.username
-
-    def is_admin(self):
-        return (
-            self.is_superuser
-            or self.role == UserRoles.ADMIN
-        )
-
-    def is_moderator(self):
-        return self.role == UserRoles.MODERATOR

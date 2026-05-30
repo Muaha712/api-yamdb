@@ -4,6 +4,8 @@ from reviews.models import Title
 
 
 class TitleFilter(django_filters.FilterSet):
+    """Фильтр для поиска по полям модели в url запросе."""
+
     genre = django_filters.CharFilter(field_name='genre__slug')
     category = django_filters.CharFilter(field_name='category__slug')
     year = django_filters.NumberFilter(field_name='year')

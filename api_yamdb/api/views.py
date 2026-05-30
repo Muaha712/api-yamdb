@@ -27,6 +27,7 @@ User = get_user_model()
 
 class AuthenticationViewSet(viewsets.GenericViewSet):
     """Аутентификация и регистрация пользователя."""
+
     permission_classes = (permissions.AllowAny,)
     http_method_names = ('post',)
     serializers_classes = {
@@ -43,6 +44,7 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
 
         serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
+
         user, _ = User.objects.get_or_create(
             username=serializer.validated_data.get('username'),
             defaults={'email': serializer.validated_data.get('email')}
@@ -59,34 +61,36 @@ class AuthenticationViewSet(viewsets.GenericViewSet):
 
         serializer = self.get_serializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
+
         user = get_object_or_404(
             User,
             username=serializer.validated_data.get('username')
         )
+
         if not default_token_generator.check_token(
             user,
             serializer.validated_data.get('confirmation_code')
         ):
-            return Response({
-                'confirmation_code': ['Невалидный код']},
-                status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {'confirmation_code': ['Невалидный код.']},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
-        return Response({
-            'token': str(AccessToken.for_user(user))
-        })
+        return Response({'token': str(AccessToken.for_user(user))})
 
     def _send_email_message(self, user, code):
+        """Отправка письма с кодом подтверждения."""
+
         return send_mail(
             subject='Код подтверждения от YamDb.',
             from_email=None,
             recipient_list=[user.email],
-            fail_silently=True,
             message=CONFIRMATION_CODE_MESSAGE.format(
                 full_name=user.full_name,
-                code=code,
-                lifetime_days=settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME']
-                .days,
-            )
+                confirm_code=code,
+                token_days=settings.SIMPLE_JWT['ACCESS_TOKEN_LIFETIME'].days,
+            ),
+            fail_silently=True,
         )
 
 
@@ -109,11 +113,12 @@ class UsersViewSet(viewsets.ModelViewSet):
     )
     def me(self, request, *args, **kwargs):
         user = request.user
-        if request.method.lower() != 'patch':
+        if request.method != 'PATCH':
             return Response(self.get_serializer(user).data)
 
         data = request.data.copy()
         data.pop('role', None)
+
         serializer = self.get_serializer(
             user,
             data=data,

@@ -49,8 +49,13 @@ pip install -r ../requirements.txt
 Выполнить миграции:
 
 ```bash
-python manage.py makemigrations
 python manage.py migrate
+```
+
+Импортировать данные из .csv:
+
+```bash
+python manage.py load_csv
 ```
 
 Запустить сервер:
