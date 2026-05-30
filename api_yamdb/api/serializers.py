@@ -133,6 +133,7 @@ class TitleSerializer(serializers.ModelSerializer):
 
     genre = GenreSerializer(many=True, read_only=True)
     category = CategorySerializer(read_only=True)
+    rating = serializers.ReadOnlyField()
 
     class Meta:
         model = Title
@@ -167,7 +168,6 @@ class TitleCreateSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'year',
-            'rating',
             'description',
             'genre',
             'category',
