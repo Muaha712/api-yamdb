@@ -74,15 +74,16 @@ class EmailConfirmationSerializer(serializers.Serializer):
         user_by_username = User.objects.filter(username=username).first()
         user_by_email = User.objects.filter(email=email).first()
 
-        if user_by_username and user_by_username.email != email:
-            raise serializers.ValidationError(
-                {'username': ['Имя пользователя уже занято.']}
-            )
+        if user_by_email != user_by_username:
+            error = {}
 
-        if user_by_email and user_by_email.username != username:
-            raise serializers.ValidationError(
-                {'email': ['Email уже используется.']}
-            )
+            if user_by_username is not None:
+                error['username'] = ['Имя пользователя уже занято.']
+
+            if user_by_email is not None:
+                error['email'] = ['Email уже используется.']
+
+            raise serializers.ValidationError(error)
 
         return attrs
 
