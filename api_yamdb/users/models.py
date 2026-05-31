@@ -9,6 +9,14 @@ from .validators import ReservedUsernameValidator
 class User(AbstractUser):
     """Расширение для модели пользователя."""
 
+    class Meta:
+        ordering = ('username',)
+        verbose_name = 'Пользователь'
+        verbose_name_plural = 'Пользователи'
+
+    def __str__(self):
+        return self.username
+
     class UserRoles(models.TextChoices):
         """Пользовательские роли."""
 
@@ -55,12 +63,4 @@ class User(AbstractUser):
     def full_name(self):
         if self.first_name or self.last_name:
             return f"{self.first_name} {self.last_name}".strip()
-        return self.username
-
-    class Meta:
-        ordering = ('username',)
-        verbose_name = 'Пользователь'
-        verbose_name_plural = 'Пользователи'
-
-    def __str__(self):
         return self.username

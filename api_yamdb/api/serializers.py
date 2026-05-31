@@ -12,21 +12,6 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
 
-    def validate_email(self, value):
-        queryset_by_email = User.objects.filter(email=value)
-
-        if self.instance:
-            # Update existing user.
-            if queryset_by_email.exclude(pk=self.instance.pk).exists():
-                raise serializers.ValidationError("Email уже используется")
-
-        else:
-            # Create new user.
-            if queryset_by_email.exists():
-                raise serializers.ValidationError("Email уже используется")
-
-        return value
-
     class Meta:
         model = User
         fields = (
