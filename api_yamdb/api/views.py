@@ -113,7 +113,7 @@ class UsersViewSet(viewsets.ModelViewSet):
     )
     def me(self, request, *args, **kwargs):
         user = request.user
-        if request.method != 'PATCH':
+        if request.method == 'GET':
             return Response(self.get_serializer(user).data)
 
         data = request.data.copy()

@@ -12,28 +12,6 @@ User = get_user_model()
 class UserSerializer(serializers.ModelSerializer):
     """Сериалайзер для модели пользователя."""
 
-    username = serializers.CharField(
-        required=True,
-        max_length=MAX_LENGTH_USERNAME,
-        validators=(
-            UnicodeUsernameValidator(),
-            ReservedUsernameValidator(),
-        ),
-    )
-    email = serializers.EmailField(
-        required=True,
-        max_length=MAX_LENGTH_EMAIL,
-    )
-
-    def validate_username(self, value):
-        if self.instance and self.instance.username == value:
-            return value
-
-        if User.objects.filter(username=value).exists():
-            raise serializers.ValidationError('Username уже используется.')
-
-        return value
-
     def validate_email(self, value):
         queryset_by_email = User.objects.filter(email=value)
 
