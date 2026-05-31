@@ -139,7 +139,6 @@ class TitleCreateSerializer(serializers.ModelSerializer):
         queryset=Category.objects.all(),
         slug_field='slug',
     )
-    rating = serializers.ReadOnlyField()
 
     class Meta:
         model = Title
@@ -147,7 +146,6 @@ class TitleCreateSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'year',
-            'rating',
             'description',
             'genre',
             'category',
